@@ -77,6 +77,13 @@ jobs:
             fastlane ios upload_metadata
           fi
 
+      # deliver writes App Review's demo login into review_information/. This
+      # repo is public and so are its artifacts: those two files never leave
+      # the runner (.gitignore only keeps them out of a commit).
+      - name: Drop the demo login before the listing leaves the runner
+        if: ${{ always() && inputs.mode == 'download' }}
+        run: rm -f fastlane/metadata/review_information/demo_user.txt fastlane/metadata/review_information/demo_password.txt
+
       - name: Upload listing as an artifact (commit this after a download)
         if: ${{ always() && inputs.mode == 'download' }}
         uses: actions/upload-artifact@v4

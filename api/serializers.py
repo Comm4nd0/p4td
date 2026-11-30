@@ -410,7 +410,9 @@ class PhotoSerializer(serializers.ModelSerializer):
     class Meta:
         model = Photo
         fields = ['id', 'dog', 'dog_name', 'media_type', 'file', 'thumbnail', 'taken_at', 'created_at', 'comments']
-        read_only_fields = ['created_at']
+        # The thumbnail is made by the server from `file`; a client-sent one
+        # was stored as uploaded, under the client's filename.
+        read_only_fields = ['created_at', 'thumbnail']
 
     def validate(self, attrs):
         # `file` is a FileField (it has to accept video), so nothing validates
@@ -512,7 +514,7 @@ class GroupMediaSerializer(serializers.ModelSerializer):
     class Meta:
         model = GroupMedia
         fields = ['id', 'uploaded_by', 'uploaded_by_name', 'uploaded_by_profile_photo', 'media_type', 'file', 'thumbnail', 'caption', 'tagged_dogs', 'tagged_dog_ids', 'reactions', 'user_reaction', 'comments', 'created_at']
-        read_only_fields = ['uploaded_by', 'created_at']
+        read_only_fields = ['uploaded_by', 'created_at', 'thumbnail']
 
     def validate(self, attrs):
         # Same FileField exposure as PhotoSerializer. Staff-only, so lower risk,
@@ -1255,7 +1257,14 @@ class UserCreateWithPrivacySerializer(DjoserUserCreateSerializer):
         )
         # Other clients see each other by first name only (feed comments,
         # reactions), so an account needs one.
-        extra_kwargs = {'first_name': {'required': True, 'allow_blank': False}}
+        # Email is required: User.email is blank=True, so the model serializer
+        # made it optional, and a sign-up that left it out kept whatever
+        # username it sent — including somebody else's email address, which
+        # then shadowed that person's email sign-in (auth_backends.py).
+        extra_kwargs = {
+            'first_name': {'required': True, 'allow_blank': False},
+            'email': {'required': True, 'allow_blank': False},
+        }
 
     def validate_email(self, value):
         # Django's User.email has no unique constraint. Duplicates break the
@@ -1263,7 +1272,8 @@ class UserCreateWithPrivacySerializer(DjoserUserCreateSerializer):
         # reject them at sign-up rather than discovering it when someone can't
         # get back into their account.
         from django.contrib.auth.models import User as AuthUser
-        if value and AuthUser.objects.filter(email__iexact=value).exists():
+        if value and AuthUser.objects.filter(
+                Q(email__iexact=value) | Q(username__iexact=value)).exists():
             raise serializers.ValidationError(
                 'An account with this email address already exists.')
         return value

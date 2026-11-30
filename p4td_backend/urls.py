@@ -1,4 +1,5 @@
 from django.contrib import admin
+from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.sitemaps.views import sitemap
 from django.http import HttpResponse
 from django.urls import path, include, re_path
@@ -9,6 +10,7 @@ from djoser.views import (
     TokenDestroyView as DjoserTokenDestroyView,
     UserViewSet as DjoserUserViewSet,
 )
+from django_summernote.views import SummernoteEditor, SummernoteUploadAttachment
 from rest_framework.throttling import AnonRateThrottle
 
 from api.throttles import LoginIPThrottle, LoginUsernameThrottle, admin_login_blocked
@@ -62,7 +64,17 @@ admin.site.login = _throttled_admin_login
 urlpatterns = [
     path('healthz/', healthz, name='healthz'),
     path('admin/', admin.site.urls),
-    path('summernote/', include('django_summernote.urls')),
+    # django-summernote's own urls.py is not included: its editor view is
+    # public and writes the <id> path segment into a <script> block, so
+    # /summernote/editor/x=1;alert(1);(function(){})/ ran script on this
+    # origin — the admin's — for anyone who followed a link. Both routes are
+    # staff-only here and the id is held to what a form-field id can be.
+    re_path(r'^summernote/editor/(?P<id>[A-Za-z0-9_-]+)/$',
+            staff_member_required(SummernoteEditor.as_view()),
+            name='django_summernote-editor'),
+    path('summernote/upload_attachment/',
+         staff_member_required(SummernoteUploadAttachment.as_view()),
+         name='django_summernote-upload_attachment'),
     path('api/', include('api.urls')),
     # Only the two djoser surfaces the app uses: sign-up and token login/logout.
     # The full `djoser.urls` router also mounted /auth/users/me/ (PATCH/DELETE
