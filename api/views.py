@@ -443,6 +443,36 @@ def process_image_pair(image_file, main_size=(1280, 1280), thumb_size=(400, 400)
     )
 
 
+def randomise_upload_name(upload):
+    """Give an upload stored as-is (a video) a random name, keeping only its
+    already-validated extension. Photos get this from process_image; videos
+    were written under whatever name the client sent, and /media/ is public,
+    so ``incidents/VID_20261130_101500.mp4`` could be found by guessing."""
+    if upload is not None and getattr(upload, 'name', None):
+        ext = os.path.splitext(upload.name)[1].lower()
+        upload.name = f'{uuid.uuid4().hex}{ext}'
+    return upload
+
+
+def prepare_media_fields(validated_data, instance=None):
+    """Turn an uploaded ``file`` in ``validated_data`` into what is stored:
+    a re-encoded photo with its thumbnail, or a randomly named video with a
+    first-frame thumbnail. Shared by create and update, so a PATCH can't put
+    a raw upload on disk under the client's filename."""
+    upload = validated_data.get('file')
+    if not upload:
+        return
+    media_type = validated_data.get('media_type', getattr(instance, 'media_type', None) or 'PHOTO')
+    if media_type == 'VIDEO':
+        thumb = generate_video_thumbnail(upload)
+        if thumb:
+            validated_data['thumbnail'] = thumb
+        randomise_upload_name(upload)
+    elif media_type == 'PHOTO':
+        # Decode once, derive both the resized photo and its thumbnail (B31)
+        validated_data['file'], validated_data['thumbnail'] = process_image_pair(upload)
+
+
 def generate_video_thumbnail(file_obj):
     """Generate a thumbnail image from a video file.
 
@@ -491,6 +521,11 @@ def generate_video_thumbnail(file_obj):
             # -2 ensures the height is divisible by 2 (required by many codecs).
             result = subprocess.run([
                 'ffmpeg',
+                '-nostdin',
+                # The upload is only *named* a video. Without this a playlist
+                # or concat script inside it can make ffmpeg open other files
+                # or URLs; with it, the one local file is all it may read.
+                '-protocol_whitelist', 'file',
                 '-i', tmp_video_path,
                 '-vframes', '1',
                 '-vf', 'scale=400:-2',
@@ -1589,20 +1624,8 @@ class PhotoViewSet(viewsets.ModelViewSet):
             "You can only upload photos for your own dogs",
         )
 
-        # Generate thumbnail and resize for photos
         media_type = serializer.validated_data.get('media_type', 'PHOTO')
-        if media_type == 'VIDEO':
-            thumb = generate_video_thumbnail(serializer.validated_data.get('file'))
-            if thumb:
-                serializer.validated_data['thumbnail'] = thumb
-        elif media_type == 'PHOTO':
-            image_file = serializer.validated_data.get('file')
-            if image_file:
-                # Decode once, derive both the resized photo and its thumbnail (B31)
-                processed_image, thumbnail = process_image_pair(image_file)
-                serializer.validated_data['file'] = processed_image
-                if thumbnail:
-                    serializer.validated_data['thumbnail'] = thumbnail
+        prepare_media_fields(serializer.validated_data)
 
         instance = serializer.save()
         log_change(
@@ -1623,6 +1646,7 @@ class PhotoViewSet(viewsets.ModelViewSet):
             serializer.validated_data.get('dog', serializer.instance.dog),
             "You can only move photos between your own dogs",
         )
+        prepare_media_fields(serializer.validated_data, serializer.instance)
         serializer.save()
 
     def perform_destroy(self, instance):
@@ -2251,20 +2275,7 @@ class GroupMediaViewSet(viewsets.ModelViewSet):
             'You do not have permission to post to the feed.')
         try:
             print(f"Creating GroupMedia for user: {self.request.user}")
-            # Generate thumbnail and resize for photos
-            media_type = serializer.validated_data.get('media_type', 'PHOTO')
-            if media_type == 'VIDEO':
-                thumb = generate_video_thumbnail(serializer.validated_data.get('file'))
-                if thumb:
-                    serializer.validated_data['thumbnail'] = thumb
-            elif media_type == 'PHOTO':
-                image_file = serializer.validated_data.get('file')
-                if image_file:
-                    # Decode once, derive both the resized photo and its thumbnail (B31)
-                    processed_image, thumbnail = process_image_pair(image_file)
-                    serializer.validated_data['file'] = processed_image
-                    if thumbnail:
-                        serializer.validated_data['thumbnail'] = thumbnail
+            prepare_media_fields(serializer.validated_data)
 
             instance = serializer.save(uploaded_by=self.request.user)
 
@@ -2278,6 +2289,10 @@ class GroupMediaViewSet(viewsets.ModelViewSet):
             notify_feed_post_tags(instance)
         except Exception as e:
             print(f"Failed to send feed post notification: {e}")
+
+    def perform_update(self, serializer):
+        prepare_media_fields(serializer.validated_data, serializer.instance)
+        serializer.save()
 
     @action(detail=True, methods=['get'])
     def reaction_details(self, request, pk=None):
@@ -6282,6 +6297,12 @@ class DayOffRequestViewSet(viewsets.ModelViewSet):
         from .models import DayOffRequest
         from .serializers import DayOffRequestSerializer
 
+        # Staff only. get_queryset hides everything from a client, but this
+        # method never consults it: any signed-in client could file a "day
+        # off", which pushed every manager and wrote to the STAFF log.
+        if not request.user.is_staff:
+            return Response({'detail': 'Not authorized'}, status=drf_status.HTTP_403_FORBIDDEN)
+
         date_str = request.data.get('date')
         if not date_str:
             return Response({'detail': 'date is required'}, status=drf_status.HTTP_400_BAD_REQUEST)
@@ -6398,6 +6419,8 @@ class DayOffRequestViewSet(viewsets.ModelViewSet):
     def my_requests(self, request):
         """Get the current user's day-off requests."""
         from .models import DayOffRequest
+        if not request.user.is_staff:
+            return Response({'detail': 'Not authorized'}, status=drf_status.HTTP_403_FORBIDDEN)
         queryset = DayOffRequest.objects.filter(staff_member=request.user).select_related('reviewed_by')
         serializer = self.get_serializer(queryset, many=True)
         return Response(serializer.data)
@@ -7647,7 +7670,7 @@ class IncidentViewSet(ActivityLogMixin, viewsets.ModelViewSet):
 
             if media_type == 'VIDEO':
                 thumbnail = generate_video_thumbnail(upload)
-                stored = upload
+                stored = randomise_upload_name(upload)
             else:
                 stored, thumbnail = process_image_pair(upload, main_size=(1600, 1600))
 

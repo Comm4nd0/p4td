@@ -179,22 +179,41 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         // The lock is an overlay rather than a replacement for `child` so the
         // app's Navigator stays mounted underneath — unlocking returns the user
         // to exactly the screen they left, with no route or state rebuilt.
+        //
+        // Covering it is not enough on its own: a screen reader still walks
+        // the widgets underneath and can press their buttons, and a focused
+        // field still takes a hardware keyboard. So while the lock is up the
+        // session is also taken out of semantics, focus and hit-testing. The
+        // three wrappers are always in the tree, only their flags change, so
+        // nothing below them is rebuilt or loses state.
         builder: (context, child) => ListenableBuilder(
           listenable: _biometrics,
-          builder: (context, _) => Stack(
-            children: [
-              Column(
-                children: [
-                  const OfflineBanner(),
-                  Expanded(child: child ?? const SizedBox.shrink()),
-                ],
-              ),
-              if (_biometrics.isLocked)
-                const Positioned.fill(child: AppLockScreen())
-              else if (_biometrics.isObscured)
-                const Positioned.fill(child: PrivacyCover()),
-            ],
-          ),
+          builder: (context, _) {
+            final locked = _biometrics.isLocked;
+            return Stack(
+              children: [
+                ExcludeSemantics(
+                  excluding: locked || _biometrics.isObscured,
+                  child: ExcludeFocus(
+                    excluding: locked,
+                    child: AbsorbPointer(
+                      absorbing: locked,
+                      child: Column(
+                        children: [
+                          const OfflineBanner(),
+                          Expanded(child: child ?? const SizedBox.shrink()),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                if (locked)
+                  const Positioned.fill(child: AppLockScreen())
+                else if (_biometrics.isObscured)
+                  const Positioned.fill(child: PrivacyCover()),
+              ],
+            );
+          },
         ),
         home: FutureBuilder<String?>(
           future: _tokenFuture,

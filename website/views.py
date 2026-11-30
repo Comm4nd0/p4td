@@ -17,10 +17,13 @@ CONTACT_RATE_WINDOW = 60 * 60  # 1 hour
 
 
 def _client_ip(request):
-    """Best-effort client IP, honouring the first X-Forwarded-For hop."""
+    """Client IP as the one proxy in front of us (Caddy) reported it: the
+    *last* X-Forwarded-For entry, the same one DRF's NUM_PROXIES=1 uses. The
+    first entry is whatever the client sent, so keying the throttle on it let
+    a sender pick a new bucket per request."""
     forwarded = request.META.get('HTTP_X_FORWARDED_FOR', '')
     if forwarded:
-        return forwarded.split(',')[0].strip()
+        return forwarded.split(',')[-1].strip()
     return request.META.get('REMOTE_ADDR', '') or 'unknown'
 
 

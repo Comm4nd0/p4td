@@ -97,7 +97,14 @@ class _InquiryDetailScreenState extends State<InquiryDetailScreen> {
       'Date: ${ukDateTime(inquiry.createdAt.toLocal())}\n\n'
       '${inquiry.message}',
     );
-    final uri = Uri.parse('mailto:${inquiry.email}?subject=$subject&body=$body');
+    // The address is whatever a website visitor typed, and an email's local
+    // part may hold ? and &. As `path` they are percent-encoded; pasted into
+    // the string they became extra mailto parameters (bcc, a second body).
+    final uri = Uri(
+      scheme: 'mailto',
+      path: inquiry.email,
+      query: 'subject=$subject&body=$body',
+    );
 
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri);

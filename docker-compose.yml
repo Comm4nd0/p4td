@@ -26,11 +26,13 @@ services:
   web:
     build: .
     ports:
-      - "8000:8000"
+      # Loopback only, like the db: this runs DEBUG=True with a committed
+      # secret key, and Docker publishes around the host firewall.
+      - "127.0.0.1:8000:8000"
     environment:
       - DJANGO_SECRET_KEY=dev-secret-key-for-local-docker-only
       - DJANGO_DEBUG=True
-      - DJANGO_ALLOWED_HOSTS=paws4thoughtdogs.com,www.paws4thoughtdogs.com,localhost,127.0.0.1
+      - DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1
       - RDS_HOSTNAME=db
       - RDS_DB_NAME=p4td
       - RDS_USERNAME=postgres
