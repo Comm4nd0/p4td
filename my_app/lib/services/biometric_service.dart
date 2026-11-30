@@ -214,7 +214,11 @@ class BiometricService extends ChangeNotifier {
       return;
     }
     final since = _backgroundedAt;
-    if (since == null || now().difference(since) < _gracePeriod) {
+    // A clock that has gone backwards counts as expired: otherwise setting
+    // the phone's time back an hour (no passcode needed) made the time away
+    // negative, which is "less than a minute", and the lock never came up.
+    final away = since == null ? null : now().difference(since);
+    if (away == null || (!away.isNegative && away < _gracePeriod)) {
       if (wasObscured) notifyListeners();
       return;
     }

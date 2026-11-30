@@ -152,6 +152,20 @@ void main() {
       expect(service.isLocked, isTrue);
     });
 
+    test('setting the clock back while away does not skip the lock', () async {
+      final service = await freshService(_FakeLocalAuth());
+      await service.setEnabled(true);
+
+      var clock = DateTime(2026, 1, 1, 12, 0, 0);
+      service.now = () => clock;
+
+      service.noteBackgrounded();
+      clock = clock.subtract(const Duration(hours: 1));
+      service.lockIfExpired();
+
+      expect(service.isLocked, isTrue);
+    });
+
     test('a brief trip to the camera does not re-lock', () async {
       final service = await freshService(_FakeLocalAuth());
       await service.setEnabled(true);

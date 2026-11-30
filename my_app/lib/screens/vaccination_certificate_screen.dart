@@ -3,11 +3,11 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:open_filex/open_filex.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:picons/picons.dart';
 
 import '../constants/app_colors.dart';
 import '../models/vaccination_certificate.dart';
+import '../services/cache_service.dart';
 import '../services/data_service.dart';
 import '../services/service_locator.dart';
 import '../widgets/page_body.dart';
@@ -17,7 +17,8 @@ import '../widgets/page_body.dart';
 /// The file is fetched with the auth token through the gated download view —
 /// it has no URL, so nothing here uses CachedNetworkImage or the image cache.
 /// Photos are shown in a zoomable viewer; PDFs are handed to the OS document
-/// viewer from a copy in the app's temporary directory, which the OS clears.
+/// viewer from a copy in the app's temporary directory, which sign-out clears
+/// ([CacheService.clearAll]) — the OS only does so when storage runs short.
 ///
 /// Returns `true` to the caller if the certificate was removed here.
 class VaccinationCertificateScreen extends StatefulWidget {
@@ -68,7 +69,8 @@ class _VaccinationCertificateScreenState extends State<VaccinationCertificateScr
 
   Future<void> _openPdf(Uint8List bytes) async {
     try {
-      final dir = await getTemporaryDirectory();
+      final dir = await CacheService.certificateDownloadsDirectory();
+      await dir.create(recursive: true);
       final file = File('${dir.path}/vaccination-certificate-${widget.certificate.id}.pdf');
       await file.writeAsBytes(bytes, flush: true);
       final result = await OpenFilex.open(file.path, type: 'application/pdf');

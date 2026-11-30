@@ -1,7 +1,9 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:path_provider/path_provider.dart';
 
 /// A cached value together with when it was stored, for "saved HH:mm"
 /// staleness indicators. [cachedAt] is null only for entries written before
@@ -335,7 +337,23 @@ class CacheService {
   /// refused even while the box is being emptied.
   Future<void> clearAll() async {
     _session++;
+    await _wipeCertificateDownloads();
     if (_box == null) return;
     await _box!.clear();
+  }
+
+  /// Where a vaccination certificate PDF is copied so the OS viewer can open
+  /// it. Unlike the Hive box these are plaintext, so they live in one folder
+  /// that [clearAll] empties on sign-out, account switch and deletion.
+  static Future<Directory> certificateDownloadsDirectory() async =>
+      Directory('${(await getTemporaryDirectory()).path}/certificates');
+
+  Future<void> _wipeCertificateDownloads() async {
+    try {
+      final dir = await certificateDownloadsDirectory();
+      if (await dir.exists()) await dir.delete(recursive: true);
+    } catch (_) {
+      // No temp directory (tests, a platform fault): nothing to wipe.
+    }
   }
 }
