@@ -13647,6 +13647,182 @@ class DogVaccinationDateTests(TestCase):
         self.assertEqual(self.dog.last_vaccination_date, today)
 
 
+class DogParasiteAndConsentTests(TestCase):
+    """Flea and worm treatment dates, the licence consents (one Yes/No per
+    condition, api/consents.py) and the enrichment plan: per-dog details the
+    owner gives on the booking form and can change afterwards."""
+
+    ALL_YES = {
+        'fed_together': True, 'vet_treatment': True, 'board_with_other_dogs': True,
+        'share_household_room': True, 'crate': True, 'walk_outside': True,
+        'off_lead': True, 'walk_with_other_dogs': True,
+    }
+
+    def setUp(self):
+        self.owner = User.objects.create_user(username='fleaowner', password='pw', first_name='Fay')
+        self.staff = User.objects.create_user(username='fleastaff', password='pw', is_staff=True)
+        self.staff.profile.can_manage_requests = True
+        self.staff.profile.save()
+        self.dog = Dog.objects.create(owner=self.owner, name='Pip')
+        self.client = APIClient()
+
+    def test_default_to_unset(self):
+        self.client.force_authenticate(user=self.owner)
+        data = self.client.get(f'/api/dogs/{self.dog.id}/').data
+        self.assertIsNone(data['last_flea_treatment_date'])
+        self.assertIsNone(data['last_worm_treatment_date'])
+        self.assertEqual(data['consents'], {})
+        self.assertEqual(data['enrichment_plan'], '')
+
+    def test_staff_edit_applies_at_once_and_logs_each_answer(self):
+        from .models import DogChangeLog
+        self.client.force_authenticate(user=self.staff)
+        resp = self.client.patch(f'/api/dogs/{self.dog.id}/', {
+            'last_flea_treatment_date': '2026-11-03',
+            'consents': {'vet_treatment': True, 'off_lead': False},
+            'enrichment_plan': 'Loves fetch; brush weekly',
+        }, format='json')
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.data['last_flea_treatment_date'], '2026-11-03')
+        self.assertEqual(resp.data['consents'], {'vet_treatment': True, 'off_lead': False})
+        entry = DogChangeLog.objects.filter(dog=self.dog).latest('id')
+        self.assertEqual(entry.actor, self.staff)
+        changes = {c['label']: (c['old'], c['new']) for c in entry.changes}
+        self.assertEqual(changes['Last flea treatment'], ('', '2026-11-03'))
+        self.assertEqual(
+            changes['Consent (9.7): Vet assessment, emergency treatment and medicines'], ('', 'Yes'))
+        self.assertEqual(changes['Consent (15.2): Let off the lead'], ('', 'No'))
+        self.assertEqual(changes['Enrichment plan'], ('', 'Loves fetch; brush weekly'))
+        # Unanswered conditions don't clutter the entry.
+        self.assertEqual(len(changes), 4)
+
+    def test_unknown_or_non_boolean_answers_are_refused(self):
+        self.client.force_authenticate(user=self.staff)
+        for consents in ({'swim': True}, {'off_lead': 'maybe'}, ['off_lead']):
+            resp = self.client.patch(
+                f'/api/dogs/{self.dog.id}/', {'consents': consents}, format='json')
+            self.assertEqual(resp.status_code, 400, consents)
+            self.assertIn('consents', resp.data)
+
+    def test_owner_edit_goes_through_change_request(self):
+        from .models import DogProfileChangeRequest
+        self.client.force_authenticate(user=self.owner)
+        resp = self.client.patch(f'/api/dogs/{self.dog.id}/', {
+            'last_flea_treatment_date': '2026-11-03',
+            'last_worm_treatment_date': '2026-10-20',
+            'consents': self.ALL_YES,
+            'enrichment_plan': 'Ball games',
+        }, format='json')
+        self.assertEqual(resp.status_code, 202)
+        self.dog.refresh_from_db()
+        self.assertEqual(self.dog.consents, {})
+        cr = DogProfileChangeRequest.objects.get(dog=self.dog)
+        self.assertEqual(set(cr.proposed_changes), {
+            'last_flea_treatment_date', 'last_worm_treatment_date', 'consents', 'enrichment_plan',
+        })
+        self.client.force_authenticate(user=self.staff)
+        resp = self.client.post(f'/api/dog-profile-changes/{cr.id}/approve/')
+        self.assertEqual(resp.status_code, 200)
+        self.dog.refresh_from_db()
+        self.assertEqual(self.dog.last_flea_treatment_date, date(2026, 11, 3))
+        self.assertEqual(self.dog.last_worm_treatment_date, date(2026, 10, 20))
+        self.assertEqual(self.dog.consents, self.ALL_YES)
+        self.assertEqual(self.dog.enrichment_plan, 'Ball games')
+
+    def test_resending_the_same_answers_is_not_a_change(self):
+        from .models import DogProfileChangeRequest
+        self.dog.consents = {'crate': False}
+        self.dog.save()
+        self.client.force_authenticate(user=self.owner)
+        resp = self.client.patch(
+            f'/api/dogs/{self.dog.id}/', {'consents': '{"crate": "false"}'}, format='multipart')
+        self.assertEqual(resp.status_code, 200)
+        self.assertFalse(DogProfileChangeRequest.objects.exists())
+
+    def test_answers_sent_with_a_photo_edit_are_stored_cleaned(self):
+        # An edit that also changes the photo is multipart, where the answers
+        # arrive as JSON text.
+        import json
+        from .models import DogProfileChangeRequest
+        self.client.force_authenticate(user=self.owner)
+        resp = self.client.patch(f'/api/dogs/{self.dog.id}/', {
+            'consents': json.dumps({'off_lead': True, 'crate': False}),
+        }, format='multipart')
+        self.assertEqual(resp.status_code, 202)
+        cr = DogProfileChangeRequest.objects.get(dog=self.dog)
+        self.assertEqual(cr.proposed_changes['consents'], {'crate': False, 'off_lead': True})
+
+    def test_owner_can_change_an_answer_and_clear_a_date(self):
+        from .models import DogProfileChangeRequest
+        self.dog.consents = {'off_lead': True}
+        self.dog.last_flea_treatment_date = date(2026, 11, 3)
+        self.dog.save()
+        self.client.force_authenticate(user=self.owner)
+        resp = self.client.patch(f'/api/dogs/{self.dog.id}/', {
+            'consents': {'off_lead': False},
+            'last_flea_treatment_date': None,
+        }, format='json')
+        self.assertEqual(resp.status_code, 202)
+        cr = DogProfileChangeRequest.objects.get(dog=self.dog)
+        self.client.force_authenticate(user=self.staff)
+        self.assertEqual(
+            self.client.post(f'/api/dog-profile-changes/{cr.id}/approve/').status_code, 200)
+        self.dog.refresh_from_db()
+        self.assertEqual(self.dog.consents, {'off_lead': False})
+        self.assertIsNone(self.dog.last_flea_treatment_date)
+
+    def _booking_form(self, **dog_fields):
+        return {
+            'phone_number': '07700 900123',
+            'emergency_contact_number': '07700 900456',
+            'address': '1 Kennel Lane, Marlow',
+            'postcode': 'SL7 2HE',
+            'dogs': [{'name': 'Biscuit', 'daycare_days': [1, 3], **dog_fields}],
+        }
+
+    def test_booking_form_carries_them_onto_the_new_dog(self):
+        answers = {**self.ALL_YES, 'off_lead': False, 'crate': False}
+        self.client.force_authenticate(user=self.owner)
+        resp = self.client.post('/api/intake-requests/', self._booking_form(
+            last_flea_treatment_date='2026-11-03',
+            last_worm_treatment_date='2026-10-20',
+            consents=answers,
+            enrichment_plan='Tug toys, gentle grooming',
+        ), format='json')
+        self.assertEqual(resp.status_code, 201)
+        row = resp.data['dogs'][0]
+        self.assertEqual(row['last_flea_treatment_date'], '2026-11-03')
+        self.assertEqual(row['consents'], answers)
+
+        self.client.force_authenticate(user=self.staff)
+        resp = self.client.post(f"/api/intake-requests/{resp.data['id']}/approve/")
+        self.assertEqual(resp.status_code, 200)
+        biscuit = Dog.objects.get(name='Biscuit')
+        self.assertEqual(biscuit.last_flea_treatment_date, date(2026, 11, 3))
+        self.assertEqual(biscuit.last_worm_treatment_date, date(2026, 10, 20))
+        self.assertEqual(biscuit.consents, answers)
+        self.assertEqual(biscuit.enrichment_plan, 'Tug toys, gentle grooming')
+
+    def test_booking_form_refuses_an_unknown_consent(self):
+        self.client.force_authenticate(user=self.owner)
+        resp = self.client.post('/api/intake-requests/', self._booking_form(
+            consents={'swim': True}), format='json')
+        self.assertEqual(resp.status_code, 400)
+
+    def test_booking_form_from_an_older_app_still_goes_through(self):
+        # App versions already on phones don't send the new fields; the form
+        # must still be accepted, with nothing answered.
+        self.client.force_authenticate(user=self.owner)
+        resp = self.client.post('/api/intake-requests/', self._booking_form(), format='json')
+        self.assertEqual(resp.status_code, 201)
+        self.client.force_authenticate(user=self.staff)
+        self.client.post(f"/api/intake-requests/{resp.data['id']}/approve/")
+        biscuit = Dog.objects.get(name='Biscuit')
+        self.assertIsNone(biscuit.last_flea_treatment_date)
+        self.assertEqual(biscuit.consents, {})
+        self.assertEqual(biscuit.enrichment_plan, '')
+
+
 class VaccinationCertificateTests(TestCase):
     """Vaccination certificates never touch MEDIA_ROOT (which is served to
     anyone), the bytes are checked rather than the client's claims about

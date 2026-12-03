@@ -518,7 +518,7 @@ class ApiDataService implements DataService {
   }
 
   @override
-  Future<Dog> updateDog(Dog dog, {String? name, String? foodInstructions, String? medicalNotes, String? registeredVet, String? contactNumber, String? emergencyContactNumber, String? address, String? postcode, String? accessInstructions, String? vanPlacement, String? generalNotes, Uint8List? imageBytes, String? imageName, bool deletePhoto = false, List<Weekday>? daysInDaycare, DropoffTime? preferredDropoffTime, ScheduleType? scheduleType, bool? ownerBringsDefault, bool? ownerCollectsDefault, TimeOfDay? ownerBringsDefaultTime, TimeOfDay? ownerCollectsDefaultTime, DogSex? sex, DateTime? dateOfBirth, bool? isSpayed, bool clearDateOfBirth = false, DateTime? lastVaccinationDate, bool clearLastVaccinationDate = false, double? dailyRate, bool clearDailyRate = false, bool clearPreferredDropoffTime = false}) async {
+  Future<Dog> updateDog(Dog dog, {String? name, String? foodInstructions, String? medicalNotes, String? registeredVet, String? contactNumber, String? emergencyContactNumber, String? address, String? postcode, String? accessInstructions, String? vanPlacement, String? generalNotes, Uint8List? imageBytes, String? imageName, bool deletePhoto = false, List<Weekday>? daysInDaycare, DropoffTime? preferredDropoffTime, ScheduleType? scheduleType, bool? ownerBringsDefault, bool? ownerCollectsDefault, TimeOfDay? ownerBringsDefaultTime, TimeOfDay? ownerCollectsDefaultTime, DogSex? sex, DateTime? dateOfBirth, bool? isSpayed, bool clearDateOfBirth = false, DateTime? lastVaccinationDate, bool clearLastVaccinationDate = false, DateTime? lastFleaTreatmentDate, bool clearLastFleaTreatmentDate = false, DateTime? lastWormTreatmentDate, bool clearLastWormTreatmentDate = false, Map<String, bool>? consents, String? enrichmentPlan, double? dailyRate, bool clearDailyRate = false, bool clearPreferredDropoffTime = false}) async {
     final changes = _dogChanges(
       dog,
       name: name,
@@ -545,6 +545,12 @@ class ApiDataService implements DataService {
       clearDateOfBirth: clearDateOfBirth,
       lastVaccinationDate: lastVaccinationDate,
       clearLastVaccinationDate: clearLastVaccinationDate,
+      lastFleaTreatmentDate: lastFleaTreatmentDate,
+      clearLastFleaTreatmentDate: clearLastFleaTreatmentDate,
+      lastWormTreatmentDate: lastWormTreatmentDate,
+      clearLastWormTreatmentDate: clearLastWormTreatmentDate,
+      consents: consents,
+      enrichmentPlan: enrichmentPlan,
       isSpayed: isSpayed,
       dailyRate: dailyRate,
       clearDailyRate: clearDailyRate,
@@ -595,7 +601,7 @@ class ApiDataService implements DataService {
   /// a list goes as JSON, everything else as its text.
   String _multipartValue(dynamic value) {
     if (value == null) return '';
-    if (value is List) return json.encode(value);
+    if (value is List || value is Map) return json.encode(value);
     return value.toString();
   }
 
@@ -637,6 +643,12 @@ class ApiDataService implements DataService {
     bool clearDateOfBirth = false,
     DateTime? lastVaccinationDate,
     bool clearLastVaccinationDate = false,
+    DateTime? lastFleaTreatmentDate,
+    bool clearLastFleaTreatmentDate = false,
+    DateTime? lastWormTreatmentDate,
+    bool clearLastWormTreatmentDate = false,
+    Map<String, bool>? consents,
+    String? enrichmentPlan,
     bool? isSpayed,
     double? dailyRate,
     bool clearDailyRate = false,
@@ -697,6 +709,21 @@ class ApiDataService implements DataService {
     } else if (clearLastVaccinationDate) {
       changes['last_vaccination_date'] = null;
     }
+    void date(String key, DateTime? now, DateTime? was, bool clear) {
+      if (now != null && formatApiDate(now) != formatApiDate(was)) {
+        changes[key] = formatApiDate(now);
+      } else if (clear) {
+        changes[key] = null;
+      }
+    }
+
+    date('last_flea_treatment_date', lastFleaTreatmentDate, dog.lastFleaTreatmentDate,
+        clearLastFleaTreatmentDate);
+    date('last_worm_treatment_date', lastWormTreatmentDate, dog.lastWormTreatmentDate,
+        clearLastWormTreatmentDate);
+    // The whole set of answers goes when any one changed.
+    if (consents != null && !mapEquals(consents, dog.consents)) changes['consents'] = consents;
+    text('enrichment_plan', enrichmentPlan, dog.enrichmentPlan);
     if (isSpayed != null && isSpayed != dog.isSpayed) changes['is_spayed'] = isSpayed;
     if (dailyRate != null && dailyRate.toStringAsFixed(2) != dog.dailyRate?.toStringAsFixed(2)) {
       changes['daily_rate'] = dailyRate.toStringAsFixed(2);
@@ -781,7 +808,7 @@ class ApiDataService implements DataService {
   }
 
   @override
-  Future<Dog> createDog({required String name, String? foodInstructions, String? medicalNotes, String? registeredVet, String? contactNumber, String? emergencyContactNumber, String? address, String? postcode, String? accessInstructions, String? vanPlacement, String? generalNotes, Uint8List? imageBytes, String? imageName, List<Weekday>? daysInDaycare, String? ownerId, DropoffTime? preferredDropoffTime, ScheduleType? scheduleType, bool? ownerBringsDefault, bool? ownerCollectsDefault, TimeOfDay? ownerBringsDefaultTime, TimeOfDay? ownerCollectsDefaultTime, DogSex? sex, DateTime? dateOfBirth, bool? isSpayed, DateTime? lastVaccinationDate}) async {
+  Future<Dog> createDog({required String name, String? foodInstructions, String? medicalNotes, String? registeredVet, String? contactNumber, String? emergencyContactNumber, String? address, String? postcode, String? accessInstructions, String? vanPlacement, String? generalNotes, Uint8List? imageBytes, String? imageName, List<Weekday>? daysInDaycare, String? ownerId, DropoffTime? preferredDropoffTime, ScheduleType? scheduleType, bool? ownerBringsDefault, bool? ownerCollectsDefault, TimeOfDay? ownerBringsDefaultTime, TimeOfDay? ownerCollectsDefaultTime, DogSex? sex, DateTime? dateOfBirth, bool? isSpayed, DateTime? lastVaccinationDate, DateTime? lastFleaTreatmentDate, DateTime? lastWormTreatmentDate, Map<String, bool>? consents, String? enrichmentPlan}) async {
     final fields = <String, dynamic>{
       'name': name,
       if (foodInstructions != null) 'food_instructions': foodInstructions,
@@ -806,6 +833,12 @@ class ApiDataService implements DataService {
       if (sex != null) 'sex': dogSexToApi(sex),
       if (dateOfBirth != null) 'date_of_birth': formatApiDate(dateOfBirth),
       if (lastVaccinationDate != null) 'last_vaccination_date': formatApiDate(lastVaccinationDate),
+      if (lastFleaTreatmentDate != null)
+        'last_flea_treatment_date': formatApiDate(lastFleaTreatmentDate),
+      if (lastWormTreatmentDate != null)
+        'last_worm_treatment_date': formatApiDate(lastWormTreatmentDate),
+      if (consents != null && consents.isNotEmpty) 'consents': consents,
+      if (enrichmentPlan != null) 'enrichment_plan': enrichmentPlan,
       if (isSpayed != null) 'is_spayed': isSpayed,
     };
     final url = Uri.parse('${AuthService.baseUrl}/api/dogs/');

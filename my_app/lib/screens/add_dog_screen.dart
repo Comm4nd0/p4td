@@ -7,6 +7,7 @@ import '../services/service_locator.dart';
 import '../models/dog.dart';
 import '../models/owner_profile.dart';
 import '../constants/app_colors.dart';
+import '../widgets/dog_health_fields.dart';
 import '../widgets/postcode_lookup_dialog.dart';
 import '../widgets/transport_default_row.dart';
 import '../widgets/page_body.dart';
@@ -45,6 +46,10 @@ class _AddDogScreenState extends State<AddDogScreen> {
   DogSex? _selectedSex;
   DateTime? _selectedDateOfBirth;
   DateTime? _selectedLastVaccination;
+  DateTime? _lastFleaTreatment;
+  DateTime? _lastWormTreatment;
+  Map<String, bool> _consents = {};
+  final _enrichmentController = TextEditingController();
   bool _isSpayed = false;
   bool _postcodeLookupEnabled = false;
 
@@ -70,6 +75,7 @@ class _AddDogScreenState extends State<AddDogScreen> {
   void dispose() {
     _nameController.dispose();
     _foodController.dispose();
+    _enrichmentController.dispose();
     _medicalController.dispose();
     _vetController.dispose();
     _contactNumberController.dispose();
@@ -230,6 +236,10 @@ class _AddDogScreenState extends State<AddDogScreen> {
         sex: _selectedSex,
         dateOfBirth: _selectedDateOfBirth,
         lastVaccinationDate: _selectedLastVaccination,
+        lastFleaTreatmentDate: _lastFleaTreatment,
+        lastWormTreatmentDate: _lastWormTreatment,
+        consents: _consents,
+        enrichmentPlan: _enrichmentController.text.trim(),
         isSpayed: _isSpayed,
       );
 
@@ -528,6 +538,20 @@ class _AddDogScreenState extends State<AddDogScreen> {
                           ),
                         ),
                       ),
+                      const SizedBox(height: 12),
+                      OptionalDateField(
+                        label: 'Last flea treatment',
+                        icon: PiconsDuotone.bug,
+                        value: _lastFleaTreatment,
+                        onChanged: (date) => setState(() => _lastFleaTreatment = date),
+                      ),
+                      const SizedBox(height: 12),
+                      OptionalDateField(
+                        label: 'Last worm treatment',
+                        icon: PiconsDuotone.pill,
+                        value: _lastWormTreatment,
+                        onChanged: (date) => setState(() => _lastWormTreatment = date),
+                      ),
                       const SizedBox(height: 8),
                       SwitchListTile.adaptive(
                         contentPadding: EdgeInsets.zero,
@@ -535,6 +559,22 @@ class _AddDogScreenState extends State<AddDogScreen> {
                         secondary: const Picon(PiconsDuotone.heart),
                         value: _isSpayed,
                         onChanged: (v) => setState(() => _isSpayed = v),
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _enrichmentController,
+                        decoration: const InputDecoration(
+                          labelText: 'Enrichment (licence 7.1)',
+                          hintText: 'What they enjoy and need — grooming, socialisation and play',
+                          prefixIcon: Picon(PiconsDuotone.handHeart),
+                        ),
+                        maxLines: 3,
+                      ),
+                      const SizedBox(height: 16),
+                      ConsentAnswersField(
+                        intro: 'Does the owner consent to the dog…',
+                        answers: _consents,
+                        onChanged: (answers) => setState(() => _consents = answers),
                       ),
                       if (_isStaff) ...[
                         const SizedBox(height: 24),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:picons/picons.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:table_calendar/table_calendar.dart';
+import '../models/consents.dart';
 import '../models/dog.dart';
 import '../models/date_change_request.dart';
 import '../models/boarding_request.dart';
@@ -15,8 +16,8 @@ import '../services/data_service.dart';
 import '../services/service_locator.dart';
 import '../utils/date_formats.dart';
 import '../utils/dog_schedule.dart';
-import '../utils/snacks.dart' show userMessage;
 import '../widgets/dog_address_map.dart';
+import '../widgets/day_request_flow.dart';
 import '../widgets/dog_schedule_calendar.dart';
 import '../widgets/quick_actions_fab.dart';
 import '../widgets/vaccination_certificate_tile.dart';
@@ -885,299 +886,34 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
       };
 
   /// Tap on a free calendar day: add it to the schedule (staff applies
-  /// immediately, owners submit a request) via the existing confirmation flow.
-  void _onCalendarFreeDayTap(DateTime date) {
-    _showAdditionalDaysConfirmation({date});
-  }
+  /// immediately, owners submit a request) via the shared confirmation flow.
+  void _onCalendarFreeDayTap(DateTime date) => _requestExtraDays({date});
 
-  bool _isConfirmed(DateTime date) {
-    return isDateConfirmed(date, now: DateTime.now());
-  }
-
-  bool _isPast(DateTime date) =>
-      _dateOnly(date).isBefore(_dateOnly(DateTime.now()));
-
-  void _showDateChangeRequest(DateTime date) {
-    final isPast = _isPast(date);
-    // The late-change warning is about upcoming days; past days get their own
-    // invoicing note instead.
-    final isConfirmed = !isPast && _isConfirmed(date);
-    final formattedDate = ukDateWithDay(date);
-
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Date Change Request'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Date: $formattedDate'),
-            const SizedBox(height: 16),
-            if (isPast) ...[
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.blue[50],
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.blue),
-                ),
-                child: Row(
-                  children: [
-                    Picon(PiconsDuotone.info, color: Colors.blue[800]),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'This day is in the past. Changes update ${_dog.name}\'s attendance record, which invoices are billed from.',
-                        style: TextStyle(color: Colors.blue[800]),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-            ],
-            if (isConfirmed) ...[
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.orange[50],
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.orange),
-                ),
-                child: Row(
-                  children: [
-                    Picon(PiconsDuotone.warning, color: Colors.orange[800]),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'This date is within 1 month. You will still be charged for this day.',
-                        style: TextStyle(color: Colors.orange[800]),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-            ],
-            const Text('What would you like to do?'),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Back'),
-          ),
-          OutlinedButton(
-            onPressed: () {
-              Navigator.pop(context);
-              _showCancelConfirmation(date, isConfirmed);
-            },
-            style: OutlinedButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('Cancel Date'),
-          ),
-          FilledButton(
-            onPressed: () {
-              Navigator.pop(context);
-              _showDatePicker(date, isConfirmed);
-            },
-            child: const Text('Change Date'),
-          ),
-        ],
-      ),
+  /// Tap on a booked calendar day: cancel it or move it.
+  Future<void> _showDateChangeRequest(DateTime date) async {
+    final sent = await showBookedDayRequest(
+      context,
+      dogId: _dog.id,
+      dogName: _dog.name,
+      date: date,
+      isStaff: widget.isStaff,
+      canEditPastDates: _canEditPastDates,
     );
+    if (sent && mounted) _reloadSchedule();
   }
 
-  void _showCancelConfirmation(DateTime originalDate, bool isConfirmed) {
-    final formattedDate = ukDateWithDay(originalDate);
-    final isPast = _isPast(originalDate);
-
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Confirm Cancellation'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(isPast
-                ? 'Remove $formattedDate from ${_dog.name}\'s attendance record? The day will no longer be billed.'
-                : 'Are you sure you want to cancel your daycare booking for $formattedDate?'),
-            if (isConfirmed) ...[
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.red[50],
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.red),
-                ),
-                child: Row(
-                  children: [
-                    Picon(PiconsDuotone.warning, color: Colors.red[800]),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'You will still be charged for this day.',
-                        style: TextStyle(color: Colors.red[800], fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Back'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              Navigator.pop(context);
-              await _submitDateChangeRequest(originalDate, null);
-            },
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
-            child: const Text('Confirm Cancellation'),
-          ),
-        ],
-      ),
+  Future<void> _requestExtraDays(Set<DateTime> dates) async {
+    final sent = await showExtraDayRequest(
+      context,
+      dogs: [(id: _dog.id, name: _dog.name)],
+      dates: dates,
+      isStaff: widget.isStaff,
     );
+    if (sent && mounted) _reloadSchedule();
   }
 
   DateTime _calendarLastDay(DateTime now) =>
       calendarLastDay(now, isStaff: widget.isStaff);
-
-  Future<void> _showDatePicker(DateTime originalDate, bool isConfirmed) async {
-    final now = DateTime.now();
-    // Payment managers may move a day to (or from) a past date — attendance
-    // corrections; everyone else picks from today onwards.
-    final firstDate = calendarFirstDay(now, canEditPastDates: _canEditPastDates);
-    final lastDate = _calendarLastDay(now);
-    // Same weekday next week, kept inside what the picker allows.
-    var suggested = addCalendarDays(originalDate, 7);
-    if (suggested.isAfter(lastDate)) suggested = lastDate;
-    if (suggested.isBefore(firstDate)) suggested = firstDate;
-    final newDate = await showDatePicker(
-      context: context,
-      initialDate: suggested,
-      firstDate: firstDate,
-      lastDate: lastDate,
-      helpText: 'Select new date',
-    );
-
-    if (newDate != null && mounted) {
-      _showChangeConfirmation(originalDate, newDate, isConfirmed);
-    }
-  }
-
-  void _showChangeConfirmation(DateTime originalDate, DateTime newDate, bool isConfirmed) {
-    final formattedOriginal = ukDateWithDay(originalDate);
-    final formattedNew = ukDateWithDay(newDate);
-
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Confirm Date Change'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    children: [
-                      Text('From', style: TextStyle(color: Colors.grey[600], fontSize: 12)),
-                      const SizedBox(height: 4),
-                      Text(formattedOriginal, style: const TextStyle(fontWeight: FontWeight.bold)),
-                    ],
-                  ),
-                ),
-                Picon(PiconsDuotone.arrowRight),
-                Expanded(
-                  child: Column(
-                    children: [
-                      Text('To', style: TextStyle(color: Colors.grey[600], fontSize: 12)),
-                      const SizedBox(height: 4),
-                      Text(formattedNew, style: const TextStyle(fontWeight: FontWeight.bold)),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            if (isConfirmed) ...[
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.orange[50],
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.orange),
-                ),
-                child: Row(
-                  children: [
-                    Picon(PiconsDuotone.info, color: Colors.orange[800]),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'The original date is within 1 month. You will still be charged for that day.',
-                        style: TextStyle(color: Colors.orange[800]),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Back'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              Navigator.pop(context);
-              await _submitDateChangeRequest(originalDate, newDate);
-            },
-            child: const Text('Confirm Change'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _submitDateChangeRequest(DateTime originalDate, DateTime? newDate) async {
-    try {
-      await _dataService.submitDateChangeRequest(
-        dogId: _dog.id,
-        originalDate: originalDate,
-        newDate: newDate,
-      );
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(newDate == null
-              ? 'Cancellation request submitted'
-              : 'Date change request submitted'),
-            backgroundColor: AppColors.success,
-          ),
-        );
-        _reloadSchedule();
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to submit request: $e'),
-            backgroundColor: AppColors.error,
-          ),
-        );
-      }
-    }
-  }
 
   Future<void> _showRequestAdditionalDays() async {
     final now = DateTime.now();
@@ -1328,128 +1064,7 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
     );
 
     if (result != null && result.isNotEmpty && mounted) {
-      _showAdditionalDaysConfirmation(result);
-    }
-  }
-
-  void _showAdditionalDaysConfirmation(Set<DateTime> dates) {
-    final sortedDates = dates.toList()..sort();
-
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Confirm Request'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Request ${_dog.name} to attend daycare on:'),
-            const SizedBox(height: 12),
-            ...sortedDates.map((date) => Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: BoxDecoration(
-                  color: Colors.green[50],
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.green[300]!),
-                ),
-                child: Row(
-                  children: [
-                    Picon(PiconsDuotone.plusCircle, color: Colors.green[800], size: 18),
-                    const SizedBox(width: 8),
-                    Text(
-                      ukDateWithDay(date),
-                      style: TextStyle(
-                        color: Colors.green[800],
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            )),
-            const SizedBox(height: 8),
-            if (!widget.isStaff)
-              Text(
-                'Each day will need to be approved by staff.',
-                style: TextStyle(color: Colors.grey[600], fontSize: 13),
-              ),
-            if (widget.isStaff)
-              Text(
-                'These days will be added immediately.',
-                style: TextStyle(color: Colors.green[700], fontSize: 13),
-              ),
-            if (widget.isStaff && sortedDates.any(_isPast)) ...[
-              const SizedBox(height: 4),
-              Text(
-                'Past days are added to ${_dog.name}\'s attendance record and will be billed on the invoice.',
-                style: TextStyle(color: Colors.blue[700], fontSize: 13),
-              ),
-            ],
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Back'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              Navigator.pop(context);
-              await _submitAdditionalDayRequests(sortedDates);
-            },
-            child: Text('Submit ${sortedDates.length} Request${sortedDates.length == 1 ? '' : 's'}'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _submitAdditionalDayRequests(List<DateTime> dates) async {
-    int successCount = 0;
-    final failedDates = <DateTime>[];
-    Object? firstError;
-
-    for (final date in dates) {
-      try {
-        await _dataService.submitAdditionalDayRequest(
-          dogId: _dog.id,
-          requestedDate: date,
-        );
-        successCount++;
-      } catch (e) {
-        failedDates.add(date);
-        firstError ??= e;
-      }
-    }
-
-    if (mounted) {
-      if (failedDates.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(successCount == 1
-                ? 'Additional day request submitted'
-                : '$successCount additional day requests submitted'),
-            backgroundColor: AppColors.success,
-          ),
-        );
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            // Say which days, or they can only guess what to send again.
-            content: Text(
-              '${successCount == 0 ? 'Nothing submitted' : '$successCount submitted'}. '
-              'Not submitted: ${failedDates.map(ukDateWithDay).join(', ')} '
-              '(${userMessage(firstError)})',
-            ),
-            backgroundColor: AppColors.warning,
-            duration: const Duration(seconds: 8),
-          ),
-        );
-      }
-      _reloadSchedule();
+      _requestExtraDays(result);
     }
   }
 
@@ -2176,6 +1791,9 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
     );
   }
 
+  static String _dateOrNotGiven(DateTime? date) =>
+      date == null ? 'not given' : ukLongDate(date);
+
   Widget _buildDogInfoSection() {
     final chips = <Widget>[];
     if (_dog.sex != null) {
@@ -2280,6 +1898,27 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
               accent: _dog.vaccinationOverdue ? Colors.red[700] : null,
             ),
           _buildCertificatesBlock(),
+          if (_dog.lastFleaTreatmentDate != null || _dog.lastWormTreatmentDate != null)
+            _infoBlock(
+              icon: PiconsDuotone.bug,
+              title: 'Flea & Worm Treatment',
+              body: 'Fleas: ${_dateOrNotGiven(_dog.lastFleaTreatmentDate)}\n'
+                  'Worming: ${_dateOrNotGiven(_dog.lastWormTreatmentDate)}',
+            ),
+          if (_dog.enrichmentPlan != null && _dog.enrichmentPlan!.trim().isNotEmpty)
+            _infoBlock(
+              icon: PiconsDuotone.handHeart,
+              title: 'Enrichment',
+              body: _dog.enrichmentPlan!,
+            ),
+          // Every licence consent with its answer ("—" not answered), so a
+          // No is seen before the walk, not after.
+          _infoBlock(
+            icon: PiconsDuotone.sealCheck,
+            title: 'Consents',
+            body: _dog.consents.isEmpty ? 'Not answered yet' : consentListing(_dog.consents),
+            accent: unansweredConsents(_dog.consents).isNotEmpty ? Colors.orange[800] : null,
+          ),
           if (_dog.contactNumber != null && _dog.contactNumber!.trim().isNotEmpty)
             _infoBlock(
               icon: PiconsDuotone.phone,

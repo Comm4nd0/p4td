@@ -108,7 +108,10 @@ class DogAdmin(admin.ModelAdmin):
             'fields': ('address', 'access_instructions'),
         }),
         ('Care Instructions', {
-            'fields': ('food_instructions', 'medical_notes', 'registered_vet', 'last_vaccination_date', 'general_notes'),
+            'fields': ('food_instructions', 'medical_notes', 'registered_vet', 'last_vaccination_date', 'last_flea_treatment_date', 'last_worm_treatment_date', 'general_notes'),
+        }),
+        ('Licence consents', {
+            'fields': ('consents', 'enrichment_plan'),
         }),
         ('Metadata', {
             'fields': ('created_at',),

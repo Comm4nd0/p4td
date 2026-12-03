@@ -250,7 +250,7 @@ class DogSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Dog
-        fields = ['id', 'owner', 'owner_details', 'additional_owners', 'additional_owners_details', 'name', 'profile_image', 'food_instructions', 'medical_notes', 'registered_vet', 'address', 'postcode', 'contact_number', 'emergency_contact_number', 'access_instructions', 'alternative_addresses', 'van_placement', 'general_notes', 'daycare_days', 'schedule_type', 'owner_brings_default', 'owner_collects_default', 'owner_brings_default_time', 'owner_collects_default_time', 'preferred_dropoff_time', 'sex', 'date_of_birth', 'last_vaccination_date', 'vaccination_overdue', 'certificate_status', 'certificate_needed_since', 'is_spayed', 'daily_rate', 'boarding_rate', 'vaccination_summary', 'cancelled_dates', 'assigned_dates', 'latitude', 'longitude', 'geocode_source', 'created_at']
+        fields = ['id', 'owner', 'owner_details', 'additional_owners', 'additional_owners_details', 'name', 'profile_image', 'food_instructions', 'medical_notes', 'registered_vet', 'address', 'postcode', 'contact_number', 'emergency_contact_number', 'access_instructions', 'alternative_addresses', 'van_placement', 'general_notes', 'daycare_days', 'schedule_type', 'owner_brings_default', 'owner_collects_default', 'owner_brings_default_time', 'owner_collects_default_time', 'preferred_dropoff_time', 'sex', 'date_of_birth', 'last_vaccination_date', 'vaccination_overdue', 'certificate_status', 'certificate_needed_since', 'last_flea_treatment_date', 'last_worm_treatment_date', 'consents', 'enrichment_plan', 'is_spayed', 'daily_rate', 'boarding_rate', 'vaccination_summary', 'cancelled_dates', 'assigned_dates', 'latitude', 'longitude', 'geocode_source', 'created_at']
         read_only_fields = ['created_at', 'latitude', 'longitude', 'geocode_source', 'cancelled_dates', 'assigned_dates', 'alternative_addresses']
         extra_kwargs = {
             'owner': {'required': False},
@@ -361,6 +361,13 @@ class DogSerializer(serializers.ModelSerializer):
         if nulled:
             data = {**data, **{f: '' for f in nulled}}
         return super().to_internal_value(data)
+
+    def validate_consents(self, value):
+        from .consents import clean_consents
+        try:
+            return clean_consents(value)
+        except ValueError as e:
+            raise serializers.ValidationError(str(e))
 
     def validate_daycare_days(self, value):
         # Normalise to a sorted list of unique ints in 1-7 so downstream roster
@@ -1481,6 +1488,8 @@ class IntakeDogSerializer(serializers.ModelSerializer):
             'id', 'name', 'sex', 'date_of_birth', 'is_spayed',
             'food_instructions', 'medical_notes', 'registered_vet',
             'daycare_days', 'schedule_type', 'last_vaccination_date',
+            'last_flea_treatment_date', 'last_worm_treatment_date',
+            'consents', 'enrichment_plan',
             'certificate', 'created_dog',
         ]
         read_only_fields = ['id', 'certificate', 'created_dog']
@@ -1493,6 +1502,13 @@ class IntakeDogSerializer(serializers.ModelSerializer):
             'size_bytes': obj.certificate_size_bytes,
             'content_type': obj.certificate_content_type,
         }
+
+    def validate_consents(self, value):
+        from .consents import clean_consents
+        try:
+            return clean_consents(value)
+        except ValueError as e:
+            raise serializers.ValidationError(str(e))
 
     def validate_daycare_days(self, value):
         if not isinstance(value, list):

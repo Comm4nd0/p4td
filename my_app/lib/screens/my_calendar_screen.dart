@@ -7,6 +7,7 @@ import '../services/data_service.dart';
 import '../services/service_locator.dart';
 import '../utils/date_formats.dart';
 import '../widgets/app_sheets.dart';
+import '../widgets/day_request_flow.dart';
 import '../widgets/grouped_section.dart';
 import '../widgets/page_body.dart';
 import 'dashboard/client_calendar_section.dart' show calendarEntryColor;
@@ -78,6 +79,42 @@ class _MyCalendarScreenState extends State<MyCalendarScreen> {
 
   Future<void> _refresh() async {
     await _loadMonth(_focusedDay, force: true);
+  }
+
+  /// After a day request: a moved day lands on another date, possibly in
+  /// another month, so every month fetched so far is stale.
+  Future<void> _reloadAfterRequest() async {
+    _loadedMonths.clear();
+    await Future.wait([
+      _loadMonth(_focusedDay, force: true),
+      if (_monthKey(_selectedDay) != _monthKey(_focusedDay))
+        _loadMonth(_selectedDay, force: true),
+    ]);
+  }
+
+  static DateTime get _today {
+    final now = DateTime.now();
+    return DateTime(now.year, now.month, now.day);
+  }
+
+  /// Cancel or move a booked day — the same dialogs as the dog's profile.
+  Future<void> _changeBookedDay(CalendarDay info, CalendarDogEntry dog) async {
+    final sent = await showBookedDayRequest(
+      context,
+      dogId: dog.id,
+      dogName: dog.name,
+      date: info.date,
+    );
+    if (sent && mounted) _reloadAfterRequest();
+  }
+
+  Future<void> _requestExtraDay(CalendarDay info, List<CalendarDogRef> free) async {
+    final sent = await requestExtraDayForDogs(
+      context,
+      eligible: [for (final dog in free) (id: dog.id, name: dog.name)],
+      date: info.date,
+    );
+    if (sent && mounted) _reloadAfterRequest();
   }
 
   CalendarDay? _dayFor(DateTime day) => _days[_dayKey(day)];
@@ -221,6 +258,12 @@ class _MyCalendarScreenState extends State<MyCalendarScreen> {
         ),
         title: Text(dog.name),
         subtitle: Text(dog.describe(_selectedDay)),
+        trailing: info.canChange(dog, _today)
+            ? TextButton(
+                onPressed: () => _changeBookedDay(info, dog),
+                child: const Text('Cancel or move'),
+              )
+            : null,
       ));
     }
 
@@ -254,13 +297,21 @@ class _MyCalendarScreenState extends State<MyCalendarScreen> {
 
     if (info.dogs.isEmpty && info.closure == null && info.pendingRequests.isEmpty) {
       children.add(ListTile(
-        leading: Picon(PiconsDuotone.calendarBlank, color: AppColors.iosSecondaryLabel),
+        leading: const Picon(PiconsDuotone.calendarBlank, color: AppColors.iosSecondaryLabel),
         title: const Text('No bookings'),
-        subtitle: Text(
-          info.isFull
-              ? 'This day is currently full.'
-              : "Request an extra day from your dog's profile.",
-        ),
+        subtitle: info.isFull ? const Text('This day is currently full.') : null,
+      ));
+    }
+
+    final free = info.dogsFreeToAdd(_myDogs, _today);
+    if (free.isNotEmpty) {
+      children.add(ListTile(
+        leading: const Picon(PiconsDuotone.plusCircle, color: AppColors.extraDay),
+        title: Text(free.length == 1 && _myDogs.length > 1
+            ? 'Request an extra day for ${free.first.name}'
+            : 'Request an extra day'),
+        subtitle: const Text('Needs staff approval.'),
+        onTap: () => _requestExtraDay(info, free),
       ));
     }
 

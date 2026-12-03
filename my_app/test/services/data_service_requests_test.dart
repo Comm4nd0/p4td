@@ -75,6 +75,10 @@ void main() {
     'sex': 'M',
     'date_of_birth': '2022-03-04',
     'last_vaccination_date': '2026-01-10',
+    'last_flea_treatment_date': '2026-10-05',
+    'last_worm_treatment_date': null,
+    'consents': {'vet_treatment': true, 'off_lead': false},
+    'enrichment_plan': 'Fetch',
     'is_spayed': false,
     'daily_rate': '35.00',
     'certificate_status': 'EXPIRED',
@@ -102,6 +106,11 @@ void main() {
     bool clearDateOfBirth = false,
     double? dailyRate,
     Uint8List? imageBytes,
+    DateTime? lastFleaTreatmentDate,
+    bool clearLastFleaTreatmentDate = false,
+    DateTime? lastWormTreatmentDate,
+    Map<String, bool>? consents,
+    String? enrichmentPlan,
   }) =>
       service.updateDog(
         dog,
@@ -127,6 +136,12 @@ void main() {
         dateOfBirth: clearDateOfBirth ? null : (dateOfBirth ?? dog.dateOfBirth),
         clearDateOfBirth: clearDateOfBirth,
         lastVaccinationDate: dog.lastVaccinationDate,
+        lastFleaTreatmentDate:
+            clearLastFleaTreatmentDate ? null : (lastFleaTreatmentDate ?? dog.lastFleaTreatmentDate),
+        clearLastFleaTreatmentDate: clearLastFleaTreatmentDate,
+        lastWormTreatmentDate: lastWormTreatmentDate ?? dog.lastWormTreatmentDate,
+        consents: consents ?? dog.consents,
+        enrichmentPlan: enrichmentPlan ?? dog.enrichmentPlan ?? '',
         isSpayed: isSpayed ?? dog.isSpayed,
         dailyRate: dailyRate ?? dog.dailyRate,
         imageBytes: imageBytes,
@@ -166,6 +181,37 @@ void main() {
       expect(body.containsKey('address'), isFalse);
       expect(body.containsKey('daycare_days'), isFalse);
       expect(body.containsKey('schedule_type'), isFalse);
+    });
+
+    test('flea and worm dates, consents and enrichment are sent only when changed', () async {
+      final dog = formDog();
+      expect(dog.lastFleaTreatmentDate, DateTime(2026, 10, 5));
+      expect(dog.lastWormTreatmentDate, isNull);
+      expect(dog.consents, {'vet_treatment': true, 'off_lead': false});
+
+      await withServer(
+        capture,
+        () => saveForm(
+          dog,
+          lastWormTreatmentDate: DateTime(2026, 11, 2),
+          consents: {'vet_treatment': true, 'off_lead': true},
+        ),
+      );
+      // The whole set of answers goes when one changes.
+      expect(json.decode(sent.body), {
+        'last_worm_treatment_date': '2026-11-02',
+        'consents': {'vet_treatment': true, 'off_lead': true},
+      });
+
+      // Clearing a date and withdrawing consent are changes too.
+      await withServer(
+        capture,
+        () => saveForm(dog, clearLastFleaTreatmentDate: true, enrichmentPlan: 'Fetch, brushing'),
+      );
+      expect(json.decode(sent.body), {
+        'last_flea_treatment_date': null,
+        'enrichment_plan': 'Fetch, brushing',
+      });
     });
 
     test('changed days and schedule are sent', () async {

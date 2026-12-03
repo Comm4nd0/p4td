@@ -1,3 +1,4 @@
+import 'consents.dart';
 import 'dog.dart';
 import 'api_datetime.dart';
 
@@ -41,6 +42,13 @@ class IntakeDog {
   final ScheduleType scheduleType;
   /// The date on the certificate; becomes the dog's last vaccination date.
   final DateTime? lastVaccinationDate;
+  /// When the dog was last treated for fleas / wormed.
+  final DateTime? lastFleaTreatmentDate;
+  final DateTime? lastWormTreatmentDate;
+  /// The owner's answers to the licence consents (`models/consents.dart`).
+  final Map<String, bool> consents;
+  /// Licence condition 7.1: grooming, socialisation and play.
+  final String? enrichmentPlan;
   /// The certificate attached after submitting (name and size only — the
   /// file is filed against the dog when the form is approved).
   final String? certificateFilename;
@@ -58,6 +66,10 @@ class IntakeDog {
     this.daysInDaycare = const [],
     this.scheduleType = ScheduleType.weekly,
     this.lastVaccinationDate,
+    this.lastFleaTreatmentDate,
+    this.lastWormTreatmentDate,
+    this.consents = const {},
+    this.enrichmentPlan,
     this.certificateFilename,
     this.certificateSizeBytes = 0,
   });
@@ -85,6 +97,10 @@ class IntakeDog {
       daysInDaycare: days,
       scheduleType: ScheduleTypeExtension.fromApiValue(json['schedule_type']),
       lastVaccinationDate: parseApiDate(json['last_vaccination_date']),
+      lastFleaTreatmentDate: parseApiDate(json['last_flea_treatment_date']),
+      lastWormTreatmentDate: parseApiDate(json['last_worm_treatment_date']),
+      consents: parseConsents(json['consents']),
+      enrichmentPlan: json['enrichment_plan'],
       certificateFilename: (json['certificate'] as Map?)?['filename']?.toString(),
       certificateSizeBytes: ((json['certificate'] as Map?)?['size_bytes'] as num?)?.toInt() ?? 0,
     );
@@ -102,6 +118,12 @@ class IntakeDog {
       'daycare_days': daysInDaycare.map((d) => d.dayNumber).toList(),
       'schedule_type': scheduleType.apiValue,
       if (lastVaccinationDate != null) 'last_vaccination_date': formatApiDate(lastVaccinationDate),
+      if (lastFleaTreatmentDate != null)
+        'last_flea_treatment_date': formatApiDate(lastFleaTreatmentDate),
+      if (lastWormTreatmentDate != null)
+        'last_worm_treatment_date': formatApiDate(lastWormTreatmentDate),
+      'consents': consents,
+      'enrichment_plan': enrichmentPlan ?? '',
     };
   }
 }

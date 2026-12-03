@@ -15,6 +15,7 @@ import '../services/no_connection_exception.dart';
 import '../services/service_locator.dart';
 import '../widgets/app_sheets.dart';
 import '../widgets/calendar_feed_sheet.dart';
+import '../widgets/day_request_flow.dart';
 import '../widgets/new_query_dialog.dart';
 import '../widgets/no_connection_widget.dart';
 import '../widgets/page_body.dart';
@@ -314,8 +315,31 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
     await _push(EditDogScreen(dog: dog));
   }
 
-  /// Booking an extra day or cancelling one happens on the dog's own
-  /// calendar (tap a free day to add it, a booked day to change it).
+  /// Cancel or move a booked day straight from the Calendar section — the
+  /// same dialogs as tapping the day on the dog's own profile calendar.
+  Future<void> _changeBookedDay(DateTime day, CalendarDogEntry dog) async {
+    final sent = await showBookedDayRequest(
+      context,
+      dogId: dog.id,
+      dogName: dog.name,
+      date: day,
+    );
+    if (sent && mounted) _load();
+  }
+
+  /// Ask for an extra day from the Calendar section. The calendar shows every
+  /// dog at once, so with more than one free that day it asks who it is for.
+  Future<void> _requestExtraDay(DateTime day, List<CalendarDogRef> free) async {
+    final sent = await requestExtraDayForDogs(
+      context,
+      eligible: [for (final dog in free) (id: dog.id, name: dog.name)],
+      date: day,
+    );
+    if (sent && mounted) _load();
+  }
+
+  /// The dog's own calendar, for several days at once and the list of
+  /// requests already made; single days are changed on the Calendar section.
   Future<void> _changeDays() async {
     final dog = await _pickDog("Whose days?");
     if (dog == null || !mounted) return;
@@ -413,6 +437,8 @@ class _ClientDashboardScreenState extends State<ClientDashboardScreen> {
                 dayFor: _calendarDayFor,
                 onVisibleRange: _ensureCalendarRange,
                 onOpenDay: _openCalendar,
+                onChangeBookedDay: _changeBookedDay,
+                onRequestExtraDay: _requestExtraDay,
                 onAddToOwnCalendar: () => showCalendarFeedSheet(context),
               ),
               gap,

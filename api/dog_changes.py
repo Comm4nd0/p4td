@@ -69,6 +69,9 @@ TRACKED_FIELDS = {
     'sex': 'Sex',
     'date_of_birth': 'Date of birth',
     'last_vaccination_date': 'Last vaccination',
+    'last_flea_treatment_date': 'Last flea treatment',
+    'last_worm_treatment_date': 'Last worm treatment',
+    'enrichment_plan': 'Enrichment plan',
     'is_spayed': 'Neutered',
     'daily_rate': 'Daily rate',
     'boarding_rate': 'Boarding rate',
@@ -110,12 +113,27 @@ def _display(dog, field):
     return str(value)
 
 
+def _consent_fields():
+    """Each licence consent as its own tracked entry, ``consents.<key>``, so
+    the log says which answer changed rather than repeating the whole set."""
+    from .consents import CONSENT_ITEMS
+    return {
+        f'consents.{key}': f'Consent ({condition}): {label}'
+        for key, condition, label in CONSENT_ITEMS
+    }
+
+
 def snapshot(dog):
     """The tracked fields as display strings — what a diff compares."""
-    return {field: _display(dog, field) for field in TRACKED_FIELDS}
+    from .consents import display_consent
+    values = {field: _display(dog, field) for field in TRACKED_FIELDS}
+    for field in _consent_fields():
+        values[field] = display_consent(dog.consents, field.split('.', 1)[1])
+    return values
 
 
 def diff(before, after):
+    labels = {**TRACKED_FIELDS, **_consent_fields()}
     return [
         {
             'field': field,
@@ -123,7 +141,7 @@ def diff(before, after):
             'old': before.get(field, ''),
             'new': after.get(field, ''),
         }
-        for field, label in TRACKED_FIELDS.items()
+        for field, label in labels.items()
         if before.get(field, '') != after.get(field, '')
     ]
 

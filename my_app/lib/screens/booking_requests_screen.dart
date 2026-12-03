@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:picons/picons.dart';
 import '../constants/app_colors.dart';
+import '../models/consents.dart';
 import '../models/dog.dart';
 import '../models/dog_link_request.dart';
 import '../models/intake_request.dart';
@@ -793,6 +794,9 @@ class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
       if (dog.sex != null) dog.sex == DogSex.male ? 'Male' : 'Female',
       if (dog.dateOfBirth != null) 'Born ${_formatDate(dog.dateOfBirth)}',
       if (dog.isSpayed) 'Spayed/neutered',
+      if (dog.lastFleaTreatmentDate != null)
+        'Flea treatment ${_formatDate(dog.lastFleaTreatmentDate)}',
+      if (dog.lastWormTreatmentDate != null) 'Wormed ${_formatDate(dog.lastWormTreatmentDate)}',
       dog.scheduleType == ScheduleType.adHoc
           ? 'Ad hoc'
           : '${dog.scheduleType.displayName}: ${dog.daysInDaycare.map((d) => d.displayName.substring(0, 3)).join(', ')}',
@@ -860,6 +864,42 @@ class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
               ],
             ),
           ),
+          // The licence consents as answered on the form. A form sent from
+          // an older version of the app has no questions, so it reads red —
+          // get the answers from the owner before approving.
+          Builder(builder: (context) {
+            final complete = unansweredConsents(dog.consents).isEmpty;
+            return Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Picon(
+                    complete ? PiconsDuotone.sealCheck : PiconsDuotone.warningCircle,
+                    size: 16,
+                    color: complete ? AppColors.success : AppColors.error,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'Consents: ${consentSummary(dog.consents)}',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: complete ? null : AppColors.error,
+                        fontWeight: complete ? null : FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }),
+          if (dog.enrichmentPlan != null && dog.enrichmentPlan!.trim().isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text('Enrichment: ${dog.enrichmentPlan!.trim()}',
+                  style: const TextStyle(fontSize: 13)),
+            ),
         ],
       ),
     );

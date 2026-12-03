@@ -199,6 +199,17 @@ class Dog(models.Model):
     certificate_reminder_anchor = models.DateField(null=True, blank=True, help_text='Bookkeeping for send_vaccination_reminders: the certificate_needed_since date the escalating certificate reminders are counting from.')
     certificate_reminders_sent = models.PositiveSmallIntegerField(default=0, help_text='How many escalating certificate reminders have gone out for the current anchor.')
     certificate_reminder_last_sent = models.DateField(null=True, blank=True, help_text='When the owners were last pushed about the certificate, by the daily command or a staff member.')
+    # Parasite control: the date of the dog's most recent treatment, as the
+    # owner reports it. Plain dates like last_vaccination_date — no reminder
+    # is hung off them, staff read them on the profile.
+    last_flea_treatment_date = models.DateField(null=True, blank=True, help_text='When the dog was last treated for fleas.')
+    last_worm_treatment_date = models.DateField(null=True, blank=True, help_text='When the dog was last wormed.')
+    # The licence's client-form consents, one Yes/No per condition: see
+    # api/consents.py for the keys. A missing key is "not answered". Given on
+    # the booking form or the dog's details (staff record answers from a paper
+    # form); who changed an answer, and when, is in the activity log.
+    consents = models.JSONField(default=dict, blank=True, help_text="The owner's answers to the licence consents, {key: true/false}; keys in api/consents.py.")
+    enrichment_plan = models.TextField(blank=True, default='', help_text='Licence condition 7.1: the enrichment programme agreed with the owner — grooming, socialisation and play.')
     is_spayed = models.BooleanField(default=False, help_text='Whether the dog has been spayed/neutered. Staff-only field.')
     daily_rate = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True, help_text='Per-day billing rate override for this dog. Blank = standard day care price from Service Pricing. Staff-only field.')
     boarding_rate = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True, help_text='Per-night boarding rate override for this dog. Blank = standard boarding price from Service Pricing. Staff-only field.')
@@ -1893,6 +1904,11 @@ class IntakeDog(models.Model):
     daycare_days = models.JSONField(default=list, blank=True, help_text='Requested day numbers (1-7) for daycare attendance.')
     schedule_type = models.CharField(max_length=20, choices=Dog.SCHEDULE_TYPE_CHOICES, default='weekly')
     last_vaccination_date = models.DateField(null=True, blank=True, help_text="The date on the certificate; becomes the dog's last_vaccination_date on approval.")
+    # Copied onto the dog on approval, like the fields above.
+    last_flea_treatment_date = models.DateField(null=True, blank=True)
+    last_worm_treatment_date = models.DateField(null=True, blank=True)
+    consents = models.JSONField(default=dict, blank=True)
+    enrichment_plan = models.TextField(blank=True, default='')
     # The vet's certificate, attached by the owner right after submitting the
     # form (intake-requests/<id>/certificate/). Same private storage and the
     # same preparation as VaccinationCertificate — it becomes one when the
