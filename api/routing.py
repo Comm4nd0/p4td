@@ -34,7 +34,9 @@ from dataclasses import dataclass, field
 from django.conf import settings
 from django.core.cache import cache
 
-ORS_MATRIX_URL = 'https://api.openrouteservice.org/v2/matrix/driving-car'
+# HeiGIT moved every ORS route under api.heigit.org; the old host
+# api.openrouteservice.org answers 410 Gone from 2026-11-24. Same keys.
+ORS_MATRIX_URL = 'https://api.heigit.org/openrouteservice/v2/matrix/driving-car'
 
 # The free ORS plan allows 3500 elements (sources x destinations) per matrix
 # request; 59 x 59 = 3481 keeps each tile under it.
