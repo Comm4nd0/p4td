@@ -524,9 +524,9 @@ longer than Play allows, so it cannot simply be copied.
 >
 > | | Version | pubspec commit | Note |
 > |---|---|---|---|
-> | Live on the App Store | **1.12.78** | `5fe527e` | Released 2026-11-20; verified against Apple's UK lookup API on 2026-11-26. Staff only: day off requests reach managers (push, Action Items, drawer badge, top of Time Off), the decision pushes the requester, and a warning before assigning dogs to someone who is off. |
-> | Live on Google Play | **1.12.78** | `5fe527e` | Build 522; the public Play listing showed 1.12.78 on 2026-11-26 (the `v1.12.78` promotion succeeded on 2026-11-20). Rollout percentage not checked in Play Console. |
-> | Release in progress | 1.12.80 | see tag `v1.12.80` | Tagged 2026-11-26. Clients and staff: tapping a notification opens what it is about, including from a closed app; feed pushes open the feed on their post; profile-change, gallery-photo and waitlist pushes have a destination. 1.12.79 carried the code and was never tagged; 1.12.80 adds only the notes. Notes diffed from `5fe527e`. |
+> | Live on the App Store | **1.12.80** | `c64f47b` | Released 2026-11-27; verified against Apple's UK lookup API on 2026-12-03. Tapping a notification opens what it is about, including from a closed app; feed pushes open the feed on their post; profile-change, gallery-photo and waitlist pushes have a destination. |
+> | Live on Google Play | **1.12.80** | `c64f47b` | Build 524; the `v1.12.80` promotion succeeded on 2026-11-26. The public listing's version wasn't readable on 2026-12-03; rollout percentage not checked in Play Console. |
+> | Release in progress | 1.12.83 | see tag `v1.12.83` | Tagged 2026-12-03. Change days from the dashboard calendar and My Calendar, Monday-first weeks, flea/worm dates, licence consents/vet/enrichment plan on the booking form, stronger app lock, certificates cleared on sign-out. 1.12.81–82 carried the code and were never tagged; 1.12.83 adds only the notes. Notes diffed from `c64f47b`. |
 >
 > **Release notes must be diffed from the live row, never from memory or from
 > the last notes file.** Two releases in a row had What's New written against
