@@ -9,6 +9,7 @@ import '../models/vaccination_certificate.dart';
 import '../services/data_service.dart';
 import '../services/service_locator.dart';
 import '../constants/app_colors.dart';
+import '../widgets/dog_health_fields.dart';
 import '../widgets/postcode_lookup_dialog.dart';
 import '../widgets/alternative_addresses_section.dart';
 import '../widgets/transport_default_row.dart';
@@ -63,6 +64,10 @@ class _EditDogScreenState extends State<EditDogScreen> {
   DogSex? _selectedSex;
   DateTime? _selectedDateOfBirth;
   DateTime? _selectedLastVaccination;
+  DateTime? _lastFleaTreatment;
+  DateTime? _lastWormTreatment;
+  Map<String, bool> _consents = {};
+  final _enrichmentController = TextEditingController();
   bool _isSpayed = false;
   bool _postcodeLookupEnabled = false;
   int? _myUserId;
@@ -105,6 +110,10 @@ class _EditDogScreenState extends State<EditDogScreen> {
     _selectedSex = widget.dog.sex;
     _selectedDateOfBirth = widget.dog.dateOfBirth;
     _selectedLastVaccination = widget.dog.lastVaccinationDate;
+    _lastFleaTreatment = widget.dog.lastFleaTreatmentDate;
+    _lastWormTreatment = widget.dog.lastWormTreatmentDate;
+    _consents = Map.of(widget.dog.consents);
+    _enrichmentController.text = widget.dog.enrichmentPlan ?? '';
     _isSpayed = widget.dog.isSpayed;
     _checkUserRole();
     _loadCertificates();
@@ -128,6 +137,7 @@ class _EditDogScreenState extends State<EditDogScreen> {
   void dispose() {
     _nameController.dispose();
     _foodController.dispose();
+    _enrichmentController.dispose();
     _medicalController.dispose();
     _vetController.dispose();
     _contactNumberController.dispose();
@@ -361,6 +371,14 @@ class _EditDogScreenState extends State<EditDogScreen> {
         lastVaccinationDate: _selectedLastVaccination,
         clearLastVaccinationDate:
             _selectedLastVaccination == null && widget.dog.lastVaccinationDate != null,
+        lastFleaTreatmentDate: _lastFleaTreatment,
+        clearLastFleaTreatmentDate:
+            _lastFleaTreatment == null && widget.dog.lastFleaTreatmentDate != null,
+        lastWormTreatmentDate: _lastWormTreatment,
+        clearLastWormTreatmentDate:
+            _lastWormTreatment == null && widget.dog.lastWormTreatmentDate != null,
+        consents: _consents,
+        enrichmentPlan: _enrichmentController.text.trim(),
         isSpayed: _isStaff ? _isSpayed : null,
         dailyRate: _canManagePayments ? _enteredDailyRate : null,
         clearDailyRate: _canManagePayments &&
@@ -858,7 +876,39 @@ class _EditDogScreenState extends State<EditDogScreen> {
           ),
           const SizedBox(height: 12),
           _buildCertificateSection(),
+          const SizedBox(height: 12),
+          OptionalDateField(
+            label: 'Last flea treatment',
+            icon: PiconsDuotone.bug,
+            value: _lastFleaTreatment,
+            onChanged: (date) => setState(() => _lastFleaTreatment = date),
+          ),
+          const SizedBox(height: 12),
+          OptionalDateField(
+            label: 'Last worm treatment',
+            icon: PiconsDuotone.pill,
+            value: _lastWormTreatment,
+            onChanged: (date) => setState(() => _lastWormTreatment = date),
+          ),
           const SizedBox(height: 8),
+          const SizedBox(height: 12),
+          TextFormField(
+            controller: _enrichmentController,
+            decoration: const InputDecoration(
+              labelText: 'Enrichment (licence 7.1)',
+              hintText: 'What they enjoy and need — grooming, socialisation and play',
+              prefixIcon: Picon(PiconsDuotone.handHeart),
+            ),
+            maxLines: 3,
+          ),
+          const SizedBox(height: 16),
+          ConsentAnswersField(
+            intro: _isStaff
+                ? 'Does the owner consent to ${widget.dog.name}…'
+                : 'Do you consent to ${widget.dog.name}…',
+            answers: _consents,
+            onChanged: (answers) => setState(() => _consents = answers),
+          ),
           SwitchListTile.adaptive(
             contentPadding: EdgeInsets.zero,
             title: const Text('Spayed / Neutered'),

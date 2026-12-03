@@ -60,6 +60,10 @@ class DogProfileChangeRequest {
       'medical_notes': 'Medical notes',
       'daycare_days': 'Daycare schedule',
       'schedule_type': 'Schedule type',
+      'last_flea_treatment_date': 'Flea treatment',
+      'last_worm_treatment_date': 'Worm treatment',
+      'consents': 'Consents',
+      'enrichment_plan': 'Enrichment plan',
     };
     for (final key in proposedChanges.keys) {
       parts.add(fieldLabels[key] ?? key);

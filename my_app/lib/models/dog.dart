@@ -1,3 +1,4 @@
+import 'consents.dart';
 import 'package:flutter/material.dart' show TimeOfDay;
 import 'dog_address.dart';
 
@@ -263,6 +264,14 @@ class Dog {
   /// Since when a certificate has been needed; null when [certificateStatus]
   /// is OK.
   final DateTime? certificateNeededSince;
+  /// When the dog was last treated for fleas / wormed, as the owner gave it.
+  final DateTime? lastFleaTreatmentDate;
+  final DateTime? lastWormTreatmentDate;
+  /// The owner's answers to the licence consents (`models/consents.dart`):
+  /// key → yes/no, a missing key unanswered.
+  final Map<String, bool> consents;
+  /// Licence condition 7.1: the enrichment programme agreed with the owner.
+  final String? enrichmentPlan;
   final bool isSpayed;
   /// Payment-manager override of the per-day daycare rate. Null = the
   /// standard tier for how many days a week the dog is booked in.
@@ -310,6 +319,10 @@ class Dog {
     this.vaccinationOverdue = false,
     this.certificateStatus = 'OK',
     this.certificateNeededSince,
+    this.lastFleaTreatmentDate,
+    this.lastWormTreatmentDate,
+    this.consents = const {},
+    this.enrichmentPlan,
     this.isSpayed = false,
     this.dailyRate,
     this.cancelledDates = const [],
@@ -394,6 +407,10 @@ class Dog {
       vaccinationOverdue: json['vaccination_overdue'] ?? false,
       certificateStatus: json['certificate_status']?.toString() ?? 'OK',
       certificateNeededSince: parseApiDate(json['certificate_needed_since']),
+      lastFleaTreatmentDate: parseApiDate(json['last_flea_treatment_date']),
+      lastWormTreatmentDate: parseApiDate(json['last_worm_treatment_date']),
+      consents: parseConsents(json['consents']),
+      enrichmentPlan: json['enrichment_plan'],
       isSpayed: json['is_spayed'] ?? false,
       dailyRate: double.tryParse(json['daily_rate']?.toString() ?? ''),
       cancelledDates: parseApiDateList(json['cancelled_dates']),
@@ -457,6 +474,10 @@ class Dog {
     bool? vaccinationOverdue,
     String? certificateStatus,
     DateTime? certificateNeededSince,
+    DateTime? lastFleaTreatmentDate,
+    DateTime? lastWormTreatmentDate,
+    Map<String, bool>? consents,
+    String? enrichmentPlan,
     bool? isSpayed,
     double? dailyRate,
     List<DateTime>? cancelledDates,
@@ -496,6 +517,10 @@ class Dog {
       vaccinationOverdue: vaccinationOverdue ?? this.vaccinationOverdue,
       certificateStatus: certificateStatus ?? this.certificateStatus,
       certificateNeededSince: certificateNeededSince ?? this.certificateNeededSince,
+      lastFleaTreatmentDate: lastFleaTreatmentDate ?? this.lastFleaTreatmentDate,
+      lastWormTreatmentDate: lastWormTreatmentDate ?? this.lastWormTreatmentDate,
+      consents: consents ?? this.consents,
+      enrichmentPlan: enrichmentPlan ?? this.enrichmentPlan,
       isSpayed: isSpayed ?? this.isSpayed,
       dailyRate: dailyRate ?? this.dailyRate,
       cancelledDates: cancelledDates ?? this.cancelledDates,

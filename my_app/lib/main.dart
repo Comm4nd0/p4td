@@ -11,6 +11,7 @@ import 'services/http_client.dart' as http;
 import 'services/theme_service.dart';
 import 'services/cache_service.dart';
 import 'services/service_locator.dart';
+import 'utils/monday_first_localizations.dart';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -175,6 +176,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         theme: AppColors.lightTheme(),
         darkTheme: AppColors.darkTheme(),
         themeMode: _themeService.themeMode,
+        // Weeks start on Monday in the built-in date pickers too.
+        localizationsDelegates: appLocalizationsDelegates,
         navigatorObservers: [routeObserver],
         // The lock is an overlay rather than a replacement for `child` so the
         // app's Navigator stays mounted underneath — unlocking returns the user

@@ -189,7 +189,31 @@ class _FakeDataService extends MockDataService {
 
   @override
   Future<List<ClosureDay>> getClosureDays({DateTime? fromDate, DateTime? toDate}) async => closures;
+
+  /// Every day request sent, as "TYPE dogId original→new".
+  final List<String> sent = [];
+
+  @override
+  Future<void> submitDateChangeRequest({
+    required String dogId,
+    required DateTime originalDate,
+    DateTime? newDate,
+  }) async {
+    sent.add('${newDate == null ? 'CANCEL' : 'CHANGE'} $dogId ${_iso(originalDate)}'
+        '${newDate == null ? '' : '→${_iso(newDate)}'}');
+  }
+
+  @override
+  Future<void> submitAdditionalDayRequest({
+    required String dogId,
+    required DateTime requestedDate,
+  }) async {
+    sent.add('ADD_DAY $dogId ${_iso(requestedDate)}');
+  }
 }
+
+String _iso(DateTime d) =>
+    '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
 Future<void> _pump(WidgetTester tester, DataService fake, {List<Dog> dogs = const []}) async {
   if (getIt.isRegistered<DataService>()) {
@@ -571,6 +595,108 @@ void main() {
 
       expect(find.text("Couldn't load your dashboard"), findsOneWidget);
       expect(find.text('Try again'), findsOneWidget);
+    });
+  });
+
+  group('changing days from the calendar', () {
+    // The day panel under the week strip is on today (the pinned Tuesday).
+    testWidgets('a booked day is cancelled without leaving the dashboard', (tester) async {
+      final fake = _FakeDataService(
+        calendarFor: (s, e) => _calendar(s, e, attending: {
+          _today: [_in(_buddy)],
+        }),
+      );
+      await _pump(tester, fake);
+
+      await tester.tap(find.text('Cancel or move'));
+      await tester.pumpAndSettle();
+      expect(find.text('Date Change Request'), findsOneWidget);
+
+      await tester.tap(find.text('Cancel Date'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Confirm Cancellation'));
+      await tester.pumpAndSettle();
+
+      expect(fake.sent, ['CANCEL 7 2026-09-15']);
+      expect(find.text('Cancellation request submitted'), findsOneWidget);
+      // Still on the dashboard.
+      expect(find.text('Calendar'), findsOneWidget);
+    });
+
+    testWidgets('with two dogs free, an extra day asks who it is for', (tester) async {
+      final fake = _FakeDataService(calendarFor: (s, e) => _calendar(s, e));
+      await _pump(tester, fake);
+
+      await tester.tap(find.text('Request an extra day'));
+      await tester.pumpAndSettle();
+      expect(find.text('Who is it for?'), findsOneWidget);
+      expect(find.text('Buddy'), findsWidgets);
+      expect(find.text('Luna'), findsWidgets);
+
+      await tester.tap(find.text('Both dogs'));
+      await tester.pumpAndSettle();
+      expect(find.text('Request Buddy and Luna to attend daycare on:'), findsOneWidget);
+
+      await tester.tap(find.text('Submit 2 Requests'));
+      await tester.pumpAndSettle();
+      expect(fake.sent, ['ADD_DAY 7 2026-09-15', 'ADD_DAY 8 2026-09-15']);
+    });
+
+    testWidgets('with one dog in, the extra day is for the other and skips the question',
+        (tester) async {
+      final fake = _FakeDataService(
+        calendarFor: (s, e) => _calendar(s, e, attending: {
+          _today: [_in(_buddy)],
+        }),
+      );
+      await _pump(tester, fake);
+
+      await tester.tap(find.text('Request an extra day for Luna'));
+      await tester.pumpAndSettle();
+      expect(find.text('Who is it for?'), findsNothing);
+      expect(find.text('Request Luna to attend daycare on:'), findsOneWidget);
+
+      await tester.tap(find.text('Submit 1 Request'));
+      await tester.pumpAndSettle();
+      expect(fake.sent, ['ADD_DAY 8 2026-09-15']);
+    });
+
+    testWidgets('a boarding day and a day with a request waiting offer nothing to change',
+        (tester) async {
+      await _pump(
+        tester,
+        _FakeDataService(
+          calendarFor: (s, e) => _calendar(s, e, attending: {
+            _today: [_in(_buddy, boarding: true), _in(_luna)],
+          }, pending: {
+            _today: [CalendarPendingRequest(id: 1, dogId: _luna.$1, requestType: 'CANCEL')],
+          }),
+        ),
+      );
+      // Buddy is boarding (changed through the stay) and Luna's day already
+      // has a request waiting.
+      expect(find.text('Cancel or move'), findsNothing);
+      expect(find.textContaining('Request an extra day'), findsNothing);
+    });
+
+    testWidgets('a full day offers no extra day', (tester) async {
+      await _pump(
+        tester,
+        _FakeDataService(calendarFor: (s, e) => _calendar(s, e, full: {_today})),
+      );
+      expect(find.textContaining('Request an extra day'), findsNothing);
+    });
+
+    testWidgets('a closed day offers no extra day', (tester) async {
+      await _pump(
+        tester,
+        _FakeDataService(
+          calendarFor: (s, e) => _calendar(s, e, closures: {
+            _today: CalendarClosure(closureType: ClosureType.closed, reason: 'Bank holiday'),
+          }),
+        ),
+      );
+      expect(find.textContaining('Request an extra day'), findsNothing);
     });
   });
 

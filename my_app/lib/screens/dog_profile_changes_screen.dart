@@ -5,6 +5,8 @@ import '../models/dog_profile_change_request.dart';
 import '../services/data_service.dart';
 import '../services/service_locator.dart';
 import '../constants/app_colors.dart';
+import '../models/consents.dart';
+import '../utils/date_formats.dart';
 import '../widgets/page_body.dart';
 
 /// Staff screen for reviewing pending dog profile change requests.
@@ -270,6 +272,10 @@ class _DogProfileChangesScreenState extends State<DogProfileChangesScreen> {
       'emergency_contact_number': 'Emergency Contact Number',
       'daycare_days': 'Daycare Days',
       'schedule_type': 'Schedule Type',
+      'last_flea_treatment_date': 'Last Flea Treatment',
+      'last_worm_treatment_date': 'Last Worm Treatment',
+      'consents': 'Consents',
+      'enrichment_plan': 'Enrichment',
     };
 
     for (final entry in cr.proposedChanges.entries) {
@@ -283,6 +289,12 @@ class _DogProfileChangesScreenState extends State<DogProfileChangesScreen> {
       } else if (entry.key == 'schedule_type') {
         final typeMap = {'weekly': 'Weekly', 'fortnightly': 'Fortnightly', 'ad_hoc': 'Ad Hoc'};
         value = typeMap[entry.value] ?? entry.value.toString();
+      } else if (entry.key == 'consents') {
+        // The whole set is sent; show what it says, item by item.
+        value = consentListing(parseConsents(entry.value));
+      } else if (entry.key.endsWith('_treatment_date')) {
+        final date = DateTime.tryParse(entry.value?.toString() ?? '');
+        value = date == null ? '(cleared)' : ukLongDate(date);
       } else {
         value = entry.value?.toString() ?? '(empty)';
         if (value.trim().isEmpty) value = '(empty)';

@@ -155,6 +155,29 @@ class CalendarDay {
     required this.waitlist,
   });
 
+  /// Whether the owner can ask to cancel or move [dog]'s day here: a daycare
+  /// day from [today] on with nothing already waiting on it. Boarding days
+  /// are changed through the stay, and past days are history.
+  bool canChange(CalendarDogEntry dog, DateTime today) =>
+      !dog.boarding &&
+      !date.isBefore(today) &&
+      !pendingRequests.any((r) => r.dogId == dog.id);
+
+  /// Which of the owner's dogs an extra day could be requested for here:
+  /// those not already in and with no request waiting on this day. Empty for
+  /// a past, closed or full day — a full day is the waitlist's job.
+  List<CalendarDogRef> dogsFreeToAdd(List<CalendarDogRef> all, DateTime today) {
+    if (date.isBefore(today) || isFull || closure?.closureType == ClosureType.closed) {
+      return const [];
+    }
+    return [
+      for (final dog in all)
+        if (!dogs.any((d) => d.id == dog.id) &&
+            !pendingRequests.any((r) => r.dogId == dog.id))
+          dog,
+    ];
+  }
+
   factory CalendarDay.fromJson(Map<String, dynamic> json) => CalendarDay(
         date: DateTime.parse(json['date']),
         dogs: ((json['dogs'] as List<dynamic>?) ?? [])

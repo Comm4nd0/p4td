@@ -5,6 +5,7 @@ import '../models/dog.dart';
 import '../models/intake_request.dart';
 import '../services/data_service.dart';
 import '../services/service_locator.dart';
+import '../widgets/dog_health_fields.dart';
 import '../widgets/postcode_lookup_dialog.dart';
 import '../widgets/page_body.dart';
 import '../widgets/vaccination_certificate_picker.dart';
@@ -18,6 +19,7 @@ class _DogEntry {
   final foodController = TextEditingController();
   final medicalController = TextEditingController();
   final vetController = TextEditingController();
+  final enrichmentController = TextEditingController();
   DogSex? sex;
   DateTime? dateOfBirth;
   bool isSpayed = false;
@@ -30,6 +32,9 @@ class _DogEntry {
   /// without submitting the form twice.
   PickedCertificate? certificate;
   DateTime? lastVaccinationDate;
+  DateTime? lastFleaTreatmentDate;
+  DateTime? lastWormTreatmentDate;
+  Map<String, bool> consents = {};
   int? serverId;
   bool certificateUploaded = false;
 
@@ -38,6 +43,7 @@ class _DogEntry {
     foodController.dispose();
     medicalController.dispose();
     vetController.dispose();
+    enrichmentController.dispose();
   }
 
   IntakeDog toIntakeDog() {
@@ -52,6 +58,10 @@ class _DogEntry {
       daysInDaycare: days.toList()..sort((a, b) => a.index.compareTo(b.index)),
       scheduleType: scheduleType,
       lastVaccinationDate: lastVaccinationDate,
+      lastFleaTreatmentDate: lastFleaTreatmentDate,
+      lastWormTreatmentDate: lastWormTreatmentDate,
+      consents: consents,
+      enrichmentPlan: enrichmentController.text.trim(),
     );
   }
 }
@@ -608,10 +618,12 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
             TextFormField(
               controller: dog.vetController,
               decoration: const InputDecoration(
-                labelText: 'Registered Vet (Optional)',
+                labelText: 'Registered Vet',
                 hintText: 'Practice name, address and phone number',
+                helperText: 'The vet we would use for your dog (licence condition 9.8)',
                 prefixIcon: Picon(PiconsDuotone.stethoscope),
               ),
+              validator: (v) => (v?.trim().isEmpty ?? true) ? 'Required' : null,
               textCapitalization: TextCapitalization.words,
               maxLines: 3,
             ),
@@ -626,6 +638,20 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
               ),
             const SizedBox(height: 16),
             _certificateField(dog),
+            const SizedBox(height: 16),
+            OptionalDateField(
+              label: 'Last flea treatment (Optional)',
+              icon: PiconsDuotone.bug,
+              value: dog.lastFleaTreatmentDate,
+              onChanged: (date) => setState(() => dog.lastFleaTreatmentDate = date),
+            ),
+            const SizedBox(height: 12),
+            OptionalDateField(
+              label: 'Last worm treatment (Optional)',
+              icon: PiconsDuotone.pill,
+              value: dog.lastWormTreatmentDate,
+              onChanged: (date) => setState(() => dog.lastWormTreatmentDate = date),
+            ),
             const SizedBox(height: 16),
             const Text(
               'How often would they attend?',
@@ -684,9 +710,39 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
                 }).toList(),
               ),
             ],
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: dog.enrichmentController,
+              decoration: const InputDecoration(
+                labelText: 'Enrichment',
+                hintText: 'What they enjoy and need — grooming, socialisation and play',
+                helperText: 'Licence condition 7.1',
+                helperMaxLines: 2,
+                prefixIcon: Picon(PiconsDuotone.handHeart),
+              ),
+              maxLines: 3,
+              validator: (v) => (v?.trim().isEmpty ?? true) ? 'Required' : null,
+            ),
+            const SizedBox(height: 16),
+            // Rebuilt as the name is typed, so the questions say whose
+            // consent it is without the whole form rebuilding per keystroke.
+            ListenableBuilder(
+              listenable: dog.nameController,
+              builder: (context, _) => ConsentAnswersField(
+                intro: 'Do you consent to ${_consentName(dog)}…',
+                answers: dog.consents,
+                onChanged: (answers) => setState(() => dog.consents = answers),
+                requireAll: true,
+              ),
+            ),
           ],
         ),
       ),
     );
+  }
+
+  static String _consentName(_DogEntry dog) {
+    final name = dog.nameController.text.trim();
+    return name.isEmpty ? 'your dog' : name;
   }
 }

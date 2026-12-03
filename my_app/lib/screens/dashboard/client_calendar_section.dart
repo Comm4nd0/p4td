@@ -24,6 +24,14 @@ class ClientCalendarSection extends StatefulWidget {
   /// Opens My Calendar on a day, where the waitlist actions live.
   final void Function(DateTime day)? onOpenDay;
 
+  /// Cancel or move a dog's booked day, the way tapping it on the dog's own
+  /// profile calendar does. Null hides the action.
+  final void Function(DateTime day, CalendarDogEntry dog)? onChangeBookedDay;
+
+  /// Ask for an extra day for one or more of [dogs] — those free that day.
+  /// Null hides the action.
+  final void Function(DateTime day, List<CalendarDogRef> dogs)? onRequestExtraDay;
+
   /// Offers the owner's own calendar app a subscription to these days.
   final VoidCallback? onAddToOwnCalendar;
   final CalendarViewMode initialMode;
@@ -35,6 +43,8 @@ class ClientCalendarSection extends StatefulWidget {
     required this.dayFor,
     required this.onVisibleRange,
     this.onOpenDay,
+    this.onChangeBookedDay,
+    this.onRequestExtraDay,
     this.onAddToOwnCalendar,
     this.initialMode = CalendarViewMode.week,
   });
@@ -261,6 +271,8 @@ class _ClientCalendarSectionState extends State<ClientCalendarSection> {
           dogs: widget.dogs,
           today: widget.today,
           onOpenDay: widget.onOpenDay,
+          onChangeBookedDay: widget.onChangeBookedDay,
+          onRequestExtraDay: widget.onRequestExtraDay,
         ),
       ],
     );
@@ -294,6 +306,8 @@ class _ClientCalendarSectionState extends State<ClientCalendarSection> {
           dogs: widget.dogs,
           today: widget.today,
           onOpenDay: widget.onOpenDay,
+          onChangeBookedDay: widget.onChangeBookedDay,
+          onRequestExtraDay: widget.onRequestExtraDay,
           compact: true,
         ),
       ],
@@ -458,6 +472,8 @@ class _ClientCalendarSectionState extends State<ClientCalendarSection> {
           dogs: widget.dogs,
           today: widget.today,
           onOpenDay: widget.onOpenDay,
+          onChangeBookedDay: widget.onChangeBookedDay,
+          onRequestExtraDay: widget.onRequestExtraDay,
           compact: true,
         ),
       ],
@@ -467,13 +483,18 @@ class _ClientCalendarSectionState extends State<ClientCalendarSection> {
 
 /// What's on for one day across all the owner's dogs: closure, each dog
 /// booked in (daycare or boarding), requests waiting, waitlist places,
-/// and the day's spare capacity.
+/// and the day's spare capacity — and, from today on, the same changes the
+/// dog's own profile calendar offers: cancel or move a booked day, or ask
+/// for an extra one. With several dogs the day is shared, so the actions sit
+/// on each dog's row rather than on the day itself.
 class _DayPanel extends StatelessWidget {
   final DateTime day;
   final CalendarDay? info;
   final List<CalendarDogRef> dogs;
   final DateTime today;
   final void Function(DateTime day)? onOpenDay;
+  final void Function(DateTime day, CalendarDogEntry dog)? onChangeBookedDay;
+  final void Function(DateTime day, List<CalendarDogRef> dogs)? onRequestExtraDay;
   final bool compact;
 
   const _DayPanel({
@@ -482,6 +503,8 @@ class _DayPanel extends StatelessWidget {
     required this.dogs,
     required this.today,
     this.onOpenDay,
+    this.onChangeBookedDay,
+    this.onRequestExtraDay,
     this.compact = false,
   });
 
@@ -495,11 +518,11 @@ class _DayPanel extends StatelessWidget {
   }
 
   Widget _row(BuildContext context, {required PiconDuotoneData icon, required Color color,
-      required String title, String? subtitle}) {
+      required String title, String? subtitle, String? actionLabel, VoidCallback? onAction}) {
     return Padding(
       padding: EdgeInsets.symmetric(vertical: compact ? 4 : 6),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: actionLabel == null ? CrossAxisAlignment.start : CrossAxisAlignment.center,
         children: [
           Picon(icon, color: color, size: 18),
           const SizedBox(width: 10),
@@ -513,6 +536,15 @@ class _DayPanel extends StatelessWidget {
               ],
             ),
           ),
+          if (actionLabel != null)
+            TextButton(
+              onPressed: onAction,
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+              ),
+              child: Text(actionLabel, style: const TextStyle(fontSize: 12)),
+            ),
         ],
       ),
     );
@@ -522,6 +554,11 @@ class _DayPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final info = this.info;
     final rows = <Widget>[];
+    // Dogs an extra day can be asked for here; empty when there is no way to
+    // ask, so the day's rows below read the same as before.
+    final free = info == null || onRequestExtraDay == null
+        ? const <CalendarDogRef>[]
+        : info.dogsFreeToAdd(dogs, today);
     if (info == null) {
       rows.add(_row(context,
           icon: PiconsDuotone.calendarBlank, color: AppColors.iosSecondaryLabel, title: 'Loading…'));
@@ -535,11 +572,14 @@ class _DayPanel extends StatelessWidget {
             subtitle: info.closure!.reason.isNotEmpty ? info.closure!.reason : null));
       }
       for (final dog in info.dogs) {
+        final canChange = onChangeBookedDay != null && info.canChange(dog, today);
         rows.add(_row(context,
             icon: dog.boarding ? PiconsDuotone.bed : PiconsDuotone.pawPrint,
             color: calendarEntryColor(dog),
             title: dog.name,
-            subtitle: dog.describe(day)));
+            subtitle: dog.describe(day),
+            actionLabel: canChange ? 'Cancel or move' : null,
+            onAction: canChange ? () => onChangeBookedDay!(day, dog) : null));
       }
       for (final request in info.pendingRequests) {
         final label = switch (request.requestType) {
@@ -572,9 +612,16 @@ class _DayPanel extends StatelessWidget {
                 ? null
                 : info.isFull
                     ? 'This day is full.'
-                    : "Request an extra day from your dog's profile."));
+                    : free.isNotEmpty
+                        ? null
+                        : "Request an extra day from your dog's profile."));
       }
     }
+
+    // One dog free and it is the owner's only one: no need to name it.
+    final extraLabel = free.length == 1 && dogs.length > 1
+        ? 'Request an extra day for ${free.first.name}'
+        : 'Request an extra day';
 
     String? footer;
     if (info != null && info.capacity != null && !day.isBefore(today)) {
@@ -608,6 +655,19 @@ class _DayPanel extends StatelessWidget {
               ],
             ),
           ...rows,
+          if (free.isNotEmpty)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => onRequestExtraDay!(day, free),
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                ),
+                icon: const Picon(PiconsDuotone.plusCircle, size: 18, color: AppColors.extraDay),
+                label: Text(extraLabel, style: const TextStyle(fontSize: 13)),
+              ),
+            ),
           if (footer != null)
             Padding(
               padding: const EdgeInsets.only(top: 2),

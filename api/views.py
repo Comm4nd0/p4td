@@ -24,7 +24,7 @@ logger = logging.getLogger(__name__)
 # Dog fields an owner may propose to change via a profile-change request. Used
 # both when building the request and when applying it on approval, so the
 # approval step can re-enforce the whitelist (defense in depth — B19).
-OWNER_EDITABLE_DOG_FIELDS = ['name', 'food_instructions', 'medical_notes', 'registered_vet', 'address', 'postcode', 'access_instructions', 'contact_number', 'emergency_contact_number', 'daycare_days', 'schedule_type', 'preferred_dropoff_time', 'sex', 'date_of_birth', 'last_vaccination_date']
+OWNER_EDITABLE_DOG_FIELDS = ['name', 'food_instructions', 'medical_notes', 'registered_vet', 'address', 'postcode', 'access_instructions', 'contact_number', 'emergency_contact_number', 'daycare_days', 'schedule_type', 'preferred_dropoff_time', 'sex', 'date_of_birth', 'last_vaccination_date', 'last_flea_treatment_date', 'last_worm_treatment_date', 'consents', 'enrichment_plan']
 #: Of those, the ones a client must keep filled in: when a dog is hurt or a
 #: pickup goes wrong, staff can only act if a number is on file. Enforced on
 #: owner edits here (a change request may not blank them) and on the booking
@@ -277,6 +277,10 @@ def _validate_proposed_dog_changes(dog, proposed, context):
     validated = dict(serializer.validated_data)
     if 'daycare_days' in validated:
         stored['daycare_days'] = list(validated['daycare_days'])
+    # Stored as the cleaned {key: bool}, whether it came as JSON or as the
+    # JSON text of a multipart body, so the review screen has one shape.
+    if 'consents' in validated:
+        stored['consents'] = validated['consents']
     return stored, validated
 
 
@@ -1046,7 +1050,15 @@ class DogViewSet(viewsets.ModelViewSet):
                         pass
                 old_val = getattr(dog, field)
                 # Normalize for comparison
-                if field == 'daycare_days':
+                if field == 'consents':
+                    from .consents import clean_consents
+                    try:
+                        new_val = clean_consents(new_val)
+                    except ValueError:
+                        pass  # left as sent; validation below refuses it
+                    if new_val != (old_val or {}):
+                        proposed_changes[field] = new_val
+                elif field == 'daycare_days':
                     old_val = list(old_val or [])
                     if isinstance(new_val, list):
                         new_val_cmp = sorted(new_val)
@@ -8034,6 +8046,10 @@ class IntakeRequestViewSet(viewsets.ModelViewSet):
                         daycare_days=intake_dog.daycare_days,
                         schedule_type=intake_dog.schedule_type,
                         last_vaccination_date=intake_dog.last_vaccination_date,
+                        last_flea_treatment_date=intake_dog.last_flea_treatment_date,
+                        last_worm_treatment_date=intake_dog.last_worm_treatment_date,
+                        consents=intake_dog.consents,
+                        enrichment_plan=intake_dog.enrichment_plan,
                     )
                 intake_dog.created_dog = dog
                 intake_dog.save(update_fields=['created_dog'])
