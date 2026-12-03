@@ -1,6 +1,8 @@
-Notifications now take you to the right place.
+Change your dog's days straight from your calendar.
 
-• Tapping a notification opens what it is about, including when the app was closed. Before, the app could open on your Dashboard with nothing about the notification on it.
-• A new photo or comment notification opens the feed with that post at the top.
-• An extra day or day off reminder opens your calendar on that day. So does a waitlist space opening up.
-• A notification about a profile change or a new photo in your dog's gallery opens your dog's profile.
+• On the Dashboard calendar and My Calendar, each booked day now has Cancel or move on your dog's row, and days your dog isn't in offer Request an extra day. If more than one of your dogs is free that day, the app asks who it is for. You no longer need to open your dog's profile to change a day.
+• Every calendar and date picker now starts the week on Monday.
+• Your dog's profile can record when they last had flea and worm treatment.
+• The booking form now asks the consent questions our animal activity licence requires, plus your dog's vet and enrichment plan. You can see and update your answers on your dog's profile.
+• App lock is stronger: while the app is locked, screen readers can no longer read what is behind the lock screen, and setting the phone's clock back no longer gets past it.
+• Vaccination certificates you opened are removed from your phone when you sign out.
