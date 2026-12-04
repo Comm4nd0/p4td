@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:picons/picons.dart';
 
 import '../../constants/app_colors.dart';
+import '../../models/consents.dart';
 import '../../services/data_service.dart';
 import '../../services/service_locator.dart';
 import '../../widgets/dog_quick_info_sheet.dart';
@@ -19,6 +20,9 @@ import '../dog_home_screen.dart';
 ///   a vaccination in the last year. Each row has a Remind button that pushes
 ///   the owner straight to the attach sheet (the same push the daily cadence
 ///   sends), so nobody has to phone.
+/// * Licence details to chase — dogs whose owners still owe the booking
+///   form's licence details (vet, flea/worm dates, enrichment, consents),
+///   with the same Remind button opening the dog's details form.
 ///
 /// Tapping a dog opens the same quick-info sheet used on the staff dog lists,
 /// with follow-on navigation to the full profile (where the date and the
@@ -74,9 +78,30 @@ Future<void> showDogHealthDialog(BuildContext context, DogHealthFlags flags) {
                 },
                 trailing: (d) => _RemindButton(dog: d),
               ),
+            if (flags.detailsMissing.isNotEmpty &&
+                (flags.unspayedMales.isNotEmpty ||
+                    flags.vaccinationsOverdue.isNotEmpty ||
+                    flags.certificatesMissing.isNotEmpty))
+              const SizedBox(height: 16),
+            if (flags.detailsMissing.isNotEmpty)
+              _HealthGroup(
+                icon: PiconsDuotone.sealCheck,
+                title: 'Licence details to chase',
+                explanation: 'The booking form\'s licence details are missing. Remind pushes '
+                    'the owner straight to the dog\'s details; the app also chases on its own, '
+                    'like the certificate. Details sent for approval are not listed.',
+                dogs: flags.detailsMissing,
+                detail: (d) {
+                  final why = licenceDetailList(d.missingDetails);
+                  final last = d.detailsReminderLastSent;
+                  return last == null ? why : '$why · reminded ${_ukDate(last)}';
+                },
+                trailing: (d) => _RemindButton(dog: d, details: true),
+              ),
             if (flags.unspayedMales.isEmpty &&
                 flags.vaccinationsOverdue.isEmpty &&
-                flags.certificatesMissing.isEmpty)
+                flags.certificatesMissing.isEmpty &&
+                flags.detailsMissing.isEmpty)
               const Text('Nothing to confirm right now.'),
           ],
         ),
@@ -165,7 +190,9 @@ class _HealthGroup extends StatelessWidget {
 /// Disabled when nobody on the app owns the dog — that one is a phone call.
 class _RemindButton extends StatefulWidget {
   final FlaggedDogSummary dog;
-  const _RemindButton({required this.dog});
+  /// Licence details rather than the certificate.
+  final bool details;
+  const _RemindButton({required this.dog, this.details = false});
 
   @override
   State<_RemindButton> createState() => _RemindButtonState();
@@ -178,7 +205,10 @@ class _RemindButtonState extends State<_RemindButton> {
   Future<void> _send() async {
     setState(() => _sending = true);
     try {
-      final count = await getIt<DataService>().sendCertificateReminder(widget.dog.id);
+      final service = getIt<DataService>();
+      final count = widget.details
+          ? await service.sendDetailsReminder(widget.dog.id)
+          : await service.sendCertificateReminder(widget.dog.id);
       if (!mounted) return;
       setState(() => _sent = true);
       ScaffoldMessenger.of(context).showSnackBar(

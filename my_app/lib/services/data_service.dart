@@ -906,6 +906,10 @@ class ApiDataService implements DataService {
                 certificateNeededSince: parseApiDate(d['certificate_needed_since'] as String?),
                 certificateReminderLastSent:
                     parseApiDate(d['certificate_reminder_last_sent'] as String?),
+                missingDetails: [
+                  for (final f in (d['missing_details'] as List<dynamic>? ?? const [])) f.toString(),
+                ],
+                detailsReminderLastSent: parseApiDate(d['details_reminder_last_sent'] as String?),
                 canRemind: d['can_remind'] == true,
               ))
           .toList();
@@ -914,12 +918,16 @@ class ApiDataService implements DataService {
     final unspayed = parse('unspayed_males');
     final overdue = parse('vaccinations_overdue');
     final certificates = parse('certificates_missing');
+    final details = parse('details_missing');
     return DogHealthFlags(
-      count: (data['count'] as num?)?.toInt() ??
-          (unspayed.length + overdue.length + certificates.length),
+      // `total` includes details_missing; `count` is what older servers send.
+      count: (data['total'] as num?)?.toInt() ??
+          (data['count'] as num?)?.toInt() ??
+          (unspayed.length + overdue.length + certificates.length + details.length),
       unspayedMales: unspayed,
       vaccinationsOverdue: overdue,
       certificatesMissing: certificates,
+      detailsMissing: details,
     );
   }
 
@@ -2732,10 +2740,15 @@ class ApiDataService implements DataService {
   }
 
   @override
-  Future<int> sendCertificateReminder(String dogId) async {
+  Future<int> sendCertificateReminder(String dogId) => _sendDogReminder(dogId, 'remind_certificate');
+
+  @override
+  Future<int> sendDetailsReminder(String dogId) => _sendDogReminder(dogId, 'remind_details');
+
+  Future<int> _sendDogReminder(String dogId, String action) async {
     final headers = await _getHeaders();
     final response = await http.post(
-      Uri.parse('${AuthService.baseUrl}/api/dogs/$dogId/remind_certificate/'),
+      Uri.parse('${AuthService.baseUrl}/api/dogs/$dogId/$action/'),
       headers: headers,
     );
     if (response.statusCode == 200) {

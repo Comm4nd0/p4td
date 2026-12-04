@@ -24,6 +24,11 @@ class FlaggedDogSummary {
   final String? certificateStatus;
   final DateTime? certificateNeededSince;
   final DateTime? certificateReminderLastSent;
+
+  /// Set for the details-missing list: the licence details the owner still
+  /// owes (`Dog.missingDetails` keys) and when they were last pushed.
+  final List<String> missingDetails;
+  final DateTime? detailsReminderLastSent;
   final bool canRemind;
 
   const FlaggedDogSummary({
@@ -34,6 +39,8 @@ class FlaggedDogSummary {
     this.certificateStatus,
     this.certificateNeededSince,
     this.certificateReminderLastSent,
+    this.missingDetails = const [],
+    this.detailsReminderLastSent,
     this.canRemind = false,
   });
 }
@@ -54,19 +61,23 @@ class DogHealthFlags {
   /// Dogs with no vet certificate on file evidencing a vaccination in the
   /// last year — the ones the owner is being chased about.
   final List<FlaggedDogSummary> certificatesMissing;
+  /// Dogs whose owners still owe licence details from the booking form.
+  final List<FlaggedDogSummary> detailsMissing;
 
   const DogHealthFlags({
     required this.count,
     required this.unspayedMales,
     required this.vaccinationsOverdue,
     this.certificatesMissing = const [],
+    this.detailsMissing = const [],
   });
 
   const DogHealthFlags.empty()
       : count = 0,
         unspayedMales = const [],
         vaccinationsOverdue = const [],
-        certificatesMissing = const [];
+        certificatesMissing = const [],
+        detailsMissing = const [];
 }
 
 /// Why two incompatible dogs are being flagged for a day.

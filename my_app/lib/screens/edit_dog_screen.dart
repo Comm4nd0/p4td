@@ -5,6 +5,7 @@ import 'package:picons/picons.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../models/dog.dart';
+import '../models/consents.dart';
 import '../models/vaccination_certificate.dart';
 import '../services/data_service.dart';
 import '../services/service_locator.dart';
@@ -57,6 +58,9 @@ class _EditDogScreenState extends State<EditDogScreen> {
   /// Set once a client tries to save with a contact number blank, so the
   /// fields show their errors (this screen has no Form to validate).
   bool _showContactErrors = false;
+  /// Licence details the owner owes and left blank on their last Save
+  /// (`licenceDetailsStillBlank`); staff are never held to them.
+  List<String> _blankDetails = const [];
   bool _ownerBringsDefault = false;
   bool _ownerCollectsDefault = false;
   TimeOfDay? _ownerBringsDefaultTime;
@@ -181,6 +185,20 @@ class _EditDogScreenState extends State<EditDogScreen> {
     if (!_showContactErrors) return null;
     return dogContactValidator(controller.text, isStaff: _isStaff);
   }
+
+  List<String> _stillBlankDetails() => licenceDetailsStillBlank(
+        widget.dog.missingDetails,
+        vet: _vetController.text,
+        fleaTreatment: _lastFleaTreatment,
+        wormTreatment: _lastWormTreatment,
+        enrichmentPlan: _enrichmentController.text,
+        consents: _consents,
+      );
+
+  /// "Required" under a licence detail the owner left blank on Save; cleared
+  /// as soon as it is filled in.
+  String? _detailError(String field) =>
+      _blankDetails.contains(field) && _stillBlankDetails().contains(field) ? 'Required' : null;
 
   Future<void> _lookUpVetPostcode() async {
     final address = await showPostcodeLookup(context, _dataService);
@@ -330,6 +348,18 @@ class _EditDogScreenState extends State<EditDogScreen> {
         setState(() => _showContactErrors = true);
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text('Please add a ${missingContacts.join(' and ').toLowerCase()}.'),
+          backgroundColor: AppColors.error,
+        ));
+        return;
+      }
+    }
+
+    if (!_isStaff) {
+      final blank = _stillBlankDetails();
+      setState(() => _blankDetails = blank);
+      if (blank.isNotEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('Please add: ${licenceDetailList(blank)}.'),
           backgroundColor: AppColors.error,
         ));
         return;
@@ -708,9 +738,14 @@ class _EditDogScreenState extends State<EditDogScreen> {
           const SizedBox(height: 16),
           TextField(
             controller: _vetController,
-            decoration: const InputDecoration(
+            onChanged: (_) {
+              if (_blankDetails.isNotEmpty) setState(() {});
+            },
+            decoration: InputDecoration(
               labelText: 'Registered Vet',
-              hintText: 'Practice name, address and phone number',              prefixIcon: Picon(PiconsDuotone.stethoscope),
+              hintText: 'Practice name, address and phone number',
+              prefixIcon: const Picon(PiconsDuotone.stethoscope),
+              errorText: _detailError('registered_vet'),
             ),
             textCapitalization: TextCapitalization.words,
             maxLines: 3,
@@ -882,6 +917,7 @@ class _EditDogScreenState extends State<EditDogScreen> {
             icon: PiconsDuotone.bug,
             value: _lastFleaTreatment,
             onChanged: (date) => setState(() => _lastFleaTreatment = date),
+            errorText: _detailError('last_flea_treatment_date'),
           ),
           const SizedBox(height: 12),
           OptionalDateField(
@@ -889,15 +925,20 @@ class _EditDogScreenState extends State<EditDogScreen> {
             icon: PiconsDuotone.pill,
             value: _lastWormTreatment,
             onChanged: (date) => setState(() => _lastWormTreatment = date),
+            errorText: _detailError('last_worm_treatment_date'),
           ),
           const SizedBox(height: 8),
           const SizedBox(height: 12),
           TextFormField(
             controller: _enrichmentController,
-            decoration: const InputDecoration(
+            onChanged: (_) {
+              if (_blankDetails.isNotEmpty) setState(() {});
+            },
+            decoration: InputDecoration(
               labelText: 'Enrichment (licence 7.1)',
               hintText: 'What they enjoy and need — grooming, socialisation and play',
-              prefixIcon: Picon(PiconsDuotone.handHeart),
+              prefixIcon: const Picon(PiconsDuotone.handHeart),
+              errorText: _detailError('enrichment_plan'),
             ),
             maxLines: 3,
           ),
@@ -908,6 +949,7 @@ class _EditDogScreenState extends State<EditDogScreen> {
                 : 'Do you consent to ${widget.dog.name}…',
             answers: _consents,
             onChanged: (answers) => setState(() => _consents = answers),
+            showMissing: _blankDetails.contains('consents'),
           ),
           SwitchListTile.adaptive(
             contentPadding: EdgeInsets.zero,

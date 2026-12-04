@@ -11,6 +11,8 @@ import '../models/user_profile.dart';
 import '../models/intake_request.dart';
 import '../models/dog_link_request.dart';
 import '../services/data_service.dart';
+import '../models/consents.dart';
+import 'edit_dog_screen.dart';
 import '../services/service_locator.dart';
 import '../services/no_connection_exception.dart';
 import '../services/notification_service.dart';
@@ -495,6 +497,22 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 ),
               ),
             );
+            break;
+          }
+          setState(() => _currentIndex = 0);
+          break;
+        case 'dog_details':
+          // A licence-details reminder: the owner lands in the dog's details
+          // form; staff (who never get it) on the profile.
+          final detailsDog = _allDogs.where((d) => d.id.toString() == widget.routePayload).firstOrNull;
+          if (detailsDog != null) {
+            if (_isStaff) {
+              _push(MaterialPageRoute(
+                builder: (_) => DogHomeScreen(dog: detailsDog, isStaff: true),
+              ));
+            } else {
+              _completeDetails(detailsDog);
+            }
             break;
           }
           setState(() => _currentIndex = 0);
@@ -1380,15 +1398,42 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final text = dog.certificateExpired
         ? (compact ? 'Certificate out of date' : 'Vaccination certificate out of date — tap to add the new one')
         : (compact ? 'Certificate needed' : 'Vaccination certificate needed — tap to add it');
+    return _nagStrip(
+      text: text,
+      icon: PiconsDuotone.certificate,
+      compact: compact,
+      onTap: () => _attachCertificate(dog),
+    );
+  }
+
+  /// The same strip for licence details the owner still owes
+  /// (`Dog.needsDetails`); tapping opens the dog's details form.
+  Widget _detailsNag(Dog dog, {bool compact = false}) {
+    return _nagStrip(
+      text: compact
+          ? 'Details needed'
+          : 'Still needed: ${licenceDetailList(dog.missingDetails)} — tap to add',
+      icon: PiconsDuotone.sealCheck,
+      compact: compact,
+      onTap: () => _completeDetails(dog),
+    );
+  }
+
+  Widget _nagStrip({
+    required String text,
+    required PiconDuotoneData icon,
+    required bool compact,
+    required VoidCallback onTap,
+  }) {
     return Material(
       color: AppColors.error.withValues(alpha: 0.08),
       child: InkWell(
-        onTap: () => _attachCertificate(dog),
+        onTap: onTap,
         child: Padding(
           padding: EdgeInsets.symmetric(horizontal: compact ? 12 : 16, vertical: compact ? 6 : 10),
           child: Row(
             children: [
-              Picon(PiconsDuotone.certificate, size: compact ? 14 : 18, color: AppColors.error),
+              Picon(icon, size: compact ? 14 : 18, color: AppColors.error),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -1420,8 +1465,23 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _loadDogs();
   }
 
+  /// The edit form on the dog as the server has it now (the form saves what
+  /// differs from the copy it opened with); an owner's save goes to staff.
+  Future<void> _completeDetails(Dog dog) async {
+    var fresh = dog;
+    try {
+      fresh = await _dataService.getDogById(dog.id).timeout(const Duration(seconds: 4));
+    } catch (_) {
+      // Offline: the copy on screen is the best there is.
+    }
+    if (!mounted) return;
+    await _push(MaterialPageRoute(builder: (_) => EditDogScreen(dog: fresh)));
+    _loadDogs();
+  }
+
   Widget _dogCard(Dog dog, {bool tiled = false}) {
     final nag = !_isStaff && dog.needsCertificate;
+    final detailsNag = !_isStaff && dog.needsDetails;
     Future<void> open() async {
       final result = await _push(
         MaterialPageRoute(
@@ -1479,6 +1539,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 ),
               ),
               if (nag) _certificateNag(dog, compact: true),
+              if (detailsNag) _detailsNag(dog, compact: true),
             ],
           ),
         ),
@@ -1504,10 +1565,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 style: Theme.of(context).textTheme.headlineSmall,
               ),
             ),
-            if (nag)
+            if (nag && !detailsNag)
               ClipRRect(
                 borderRadius: const BorderRadius.vertical(bottom: Radius.circular(14)),
                 child: _certificateNag(dog),
+              ),
+            if (nag && detailsNag) _certificateNag(dog),
+            if (detailsNag)
+              ClipRRect(
+                borderRadius: const BorderRadius.vertical(bottom: Radius.circular(14)),
+                child: _detailsNag(dog),
               ),
           ],
         ),

@@ -46,9 +46,14 @@ class ReminderCronTestCase(TestCase):
             date_administered=today - timedelta(days=400),
             expiry_date=today - timedelta(days=2),
         )
-        # Keep the certificate cadence out of the way of the record tests.
+        # Keep the certificate and licence-details cadences out of the way of the record tests.
         patcher = patch(
             'api.management.commands.send_vaccination_reminders.Command._send_certificate_reminders',
+            return_value=0)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        patcher = patch(
+            'api.management.commands.send_vaccination_reminders.Command._send_details_reminders',
             return_value=0)
         patcher.start()
         self.addCleanup(patcher.stop)

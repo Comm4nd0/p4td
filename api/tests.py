@@ -14383,7 +14383,11 @@ class CertificateReminderTests(TestCase):
     def _run(self, today=None):
         import io
         out = io.StringIO()
+        # The licence-details cadence has its own tests; keep its pushes out
+        # of these counts.
         with patch('api.notifications.send_push_notification') as push, \
+                patch('api.management.commands.send_vaccination_reminders.Command._send_details_reminders',
+                      return_value=0), \
                 patch('django.utils.timezone.localdate', return_value=today or self.today):
             call_command('send_vaccination_reminders', stdout=out)
         return out.getvalue(), push
@@ -14511,6 +14515,187 @@ class RemindCertificateTests(TestCase):
         resp = self.client.post(f'/api/dogs/{self.dog.id}/remind_certificate/')
         self.assertEqual(resp.status_code, 400)
         self.assertIn('current certificate', resp.data['detail'])
+
+
+def _complete_licence_details(dog):
+    """Fill in every licence detail, so a test about something else isn't
+    also chasing the owner for them."""
+    from .consents import CONSENT_KEYS
+    dog.registered_vet = 'Marlow Vets'
+    dog.last_flea_treatment_date = timezone.localdate() - timedelta(days=10)
+    dog.last_worm_treatment_date = timezone.localdate() - timedelta(days=20)
+    dog.enrichment_plan = 'Ball games'
+    dog.consents = {key: True for key in CONSENT_KEYS}
+    dog.save()
+    return dog
+
+
+class LicenceDetailsStateTests(TestCase):
+    """``Dog.licence_details_state`` and the ``missing_details`` /
+    ``details_awaiting_approval`` every dog carries: what the owner still
+    owes, minus what they have already sent for approval."""
+
+    def setUp(self):
+        from .consents import CONSENT_KEYS
+        self.keys = CONSENT_KEYS
+        self.owner = User.objects.create_user(username='ldowner', password='pw')
+        self.client = APIClient()
+        self.client.force_authenticate(self.owner)
+
+    def test_a_new_dog_owes_everything_and_a_complete_one_nothing(self):
+        dog = Dog.objects.create(owner=self.owner, name='Bare')
+        self.assertEqual(dog.licence_details_state(), (list(Dog.LICENCE_DETAIL_FIELDS), []))
+        _complete_licence_details(dog)
+        self.assertEqual(dog.licence_details_state(), ([], []))
+
+    def test_one_unanswered_consent_or_blank_text_is_owed(self):
+        dog = _complete_licence_details(Dog.objects.create(owner=self.owner, name='Nearly'))
+        answers = dict(dog.consents)
+        answers.pop(self.keys[0])
+        answers[self.keys[1]] = False   # a No is an answer
+        dog.consents = answers
+        dog.enrichment_plan = '   '
+        dog.save()
+        self.assertEqual(dog.licence_details_state()[0], ['enrichment_plan', 'consents'])
+
+    def test_details_sent_for_approval_are_not_owed(self):
+        from .models import DogProfileChangeRequest
+        dog = Dog.objects.create(owner=self.owner, name='Waiting')
+        DogProfileChangeRequest.objects.create(dog=dog, requested_by=self.owner, proposed_changes={
+            'registered_vet': 'Marlow Vets',
+            'last_flea_treatment_date': '2026-11-01',
+            'consents': {key: True for key in self.keys[:-1]},
+        })
+        DogProfileChangeRequest.objects.create(dog=dog, requested_by=self.owner, proposed_changes={
+            'consents': {self.keys[-1]: False},
+        })
+        # A decided one counts for nothing.
+        DogProfileChangeRequest.objects.create(dog=dog, requested_by=self.owner, status='REJECTED',
+                                               proposed_changes={'enrichment_plan': 'Walks'})
+        owed, awaiting = dog.licence_details_state()
+        self.assertEqual(owed, ['last_worm_treatment_date', 'enrichment_plan'])
+        self.assertEqual(awaiting, ['registered_vet', 'last_flea_treatment_date', 'consents'])
+
+        resp = self.client.get('/api/dogs/')
+        self.assertEqual(resp.status_code, 200)
+        row = resp.data[0]
+        self.assertEqual(row['missing_details'], owed)
+        self.assertEqual(row['details_awaiting_approval'], awaiting)
+
+
+class LicenceDetailsReminderTests(TestCase):
+    """While a dog owes licence details its owners are pushed on the
+    certificate's cadence (day 0, 3, 7, then weekly, eight at most); filling
+    them in — or sending them for approval — stops it."""
+
+    def setUp(self):
+        self.owner = User.objects.create_user(username='ldrowner', password='pw')
+        self.today = timezone.localdate()
+
+    def _run(self, today=None):
+        import io
+        out = io.StringIO()
+        with patch('api.notifications.send_push_notification') as push, \
+                patch('api.management.commands.send_vaccination_reminders.Command._send_certificate_reminders',
+                      return_value=0), \
+                patch('django.utils.timezone.localdate', return_value=today or self.today):
+            call_command('send_vaccination_reminders', stdout=out)
+        return out.getvalue(), push
+
+    def test_cadence_and_wording(self):
+        dog = Dog.objects.create(owner=self.owner, name='Milo', registered_vet='Marlow Vets')
+        pushed_on = []
+        for offset in range(0, 50):
+            output, push = self._run(self.today + timedelta(days=offset))
+            if push.call_count:
+                pushed_on.append(offset)
+                title, body, data = push.call_args.args[1:4]
+                self.assertEqual(title, 'Details needed for our licence')
+                self.assertIn("We still need Milo's last flea treatment date, last worming date, "
+                              "enrichment plan and consent answers", body)
+                self.assertEqual(data['type'], 'dog_details')
+                self.assertEqual(data['dog_id'], str(dog.id))
+                self.assertEqual(push.call_args.kwargs.get('category'), 'dog_updates')
+                self.assertIn('1 licence details reminder(s)', output)
+        self.assertEqual(pushed_on, [0, 3, 7, 14, 21, 28, 35, 42])
+
+    def test_filling_in_or_sending_for_approval_stops_it(self):
+        from .models import DogProfileChangeRequest
+        dog = Dog.objects.create(owner=self.owner, name='Milo')
+        self._run()
+        dog.refresh_from_db()
+        self.assertEqual(dog.details_reminders_sent, 1)
+
+        _complete_licence_details(dog)
+        _, push = self._run(self.today + timedelta(days=3))
+        self.assertEqual(push.call_count, 0)
+        dog.refresh_from_db()
+        self.assertEqual(dog.details_reminders_sent, 0)
+
+        # Falls short again: the owner sends the vet for approval and is
+        # not chased for it.
+        Dog.objects.filter(pk=dog.pk).update(registered_vet='')
+        DogProfileChangeRequest.objects.create(
+            dog=dog, requested_by=self.owner, proposed_changes={'registered_vet': 'New Vets'})
+        _, push = self._run(self.today + timedelta(days=4))
+        self.assertEqual(push.call_count, 0)
+
+    def test_dogs_nobody_on_the_app_owns_are_left_to_staff(self):
+        Dog.objects.create(owner=None, name='Paper')
+        output, push = self._run()
+        self.assertEqual(push.call_count, 0)
+        self.assertIn('0 licence details reminder(s)', output)
+
+
+class RemindDetailsAndHealthFlagsTests(TestCase):
+    """Staff see dogs owing licence details on the Dog health row and can
+    send the owner the cadence's push now."""
+
+    def setUp(self):
+        self.owner = User.objects.create_user(username='rdowner', password='pw')
+        self.staff = User.objects.create_user(username='rdstaff', password='pw', is_staff=True)
+        self.dog = Dog.objects.create(owner=self.owner, name='Milo')
+        self.client = APIClient()
+
+    def test_health_flags_lists_details_missing_without_changing_count(self):
+        _file_certificate(self.dog, days_ago=10)
+        self.client.force_authenticate(self.staff)
+        resp = self.client.get('/api/dogs/health_flags/')
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.data['count'], 0)   # what older apps list
+        self.assertEqual(resp.data['total'], 1)
+        row = resp.data['details_missing']['dogs'][0]
+        self.assertEqual(row['name'], 'Milo')
+        self.assertEqual(row['missing_details'], list(Dog.LICENCE_DETAIL_FIELDS))
+        self.assertTrue(row['can_remind'])
+
+        _complete_licence_details(self.dog)
+        resp = self.client.get('/api/dogs/health_flags/')
+        self.assertEqual(resp.data['details_missing']['count'], 0)
+
+    def test_remind_pushes_and_logs(self):
+        self.client.force_authenticate(self.owner)
+        self.assertEqual(self.client.post(f'/api/dogs/{self.dog.id}/remind_details/').status_code, 403)
+
+        self.client.force_authenticate(self.staff)
+        with patch('api.notifications.send_push_notification') as push:
+            resp = self.client.post(f'/api/dogs/{self.dog.id}/remind_details/')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(resp.data['sent'], 1)
+        self.assertEqual(push.call_args.args[3]['type'], 'dog_details')
+        self.dog.refresh_from_db()
+        self.assertEqual(self.dog.details_reminder_last_sent, timezone.localdate())
+        from .models import DogChangeLog
+        self.assertIn('licence details', DogChangeLog.objects.filter(dog=self.dog).latest('id').summary)
+
+        _complete_licence_details(self.dog)
+        resp = self.client.post(f'/api/dogs/{self.dog.id}/remind_details/')
+        self.assertEqual(resp.status_code, 400)
+
+        paper = Dog.objects.create(owner=None, name='Paper')
+        resp = self.client.post(f'/api/dogs/{paper.id}/remind_details/')
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn('give the owner a call', resp.data['detail'])
 
 
 class IntakeCertificateTests(TestCase):

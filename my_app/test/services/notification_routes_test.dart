@@ -27,6 +27,7 @@ void main() {
       {'type': 'support_query_reply', 'id': '68'},
       {'type': 'vaccination', 'dog_id': '137'},
       {'type': 'vaccination_certificate', 'dog_id': '137'},
+      {'type': 'dog_details', 'dog_id': '137'},
       {'type': 'traffic_alert'},
       {'type': 'invoice', 'id': '21'},
       {'type': 'invoice_payment', 'id': '21'},
@@ -37,6 +38,12 @@ void main() {
         expect(notificationDestination(data), isNotNull);
       });
     }
+
+    test('a licence-details reminder opens that dog\'s details', () {
+      final destination = notificationDestination({'type': 'dog_details', 'dog_id': '137'})!;
+      expect(destination.initialRoute, 'dog_details');
+      expect(destination.routePayload, '137');
+    });
 
     test('an extra-day reminder opens the calendar on its day', () {
       final destination = notificationDestination(

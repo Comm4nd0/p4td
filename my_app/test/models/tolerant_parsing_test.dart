@@ -21,6 +21,7 @@ void main() {
       expect(dog.daysInDaycare, isEmpty);
       expect(dog.scheduleType, ScheduleType.weekly);
       expect(dog.certificateStatus, 'OK'); // an older server must not start a nag
+      expect(dog.needsDetails, isFalse); // nor this one
       expect(dog.alternativeAddresses, isEmpty);
       expect(dog.additionalOwners, isEmpty);
       expect(dog.assignedDates, isEmpty);

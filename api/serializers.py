@@ -226,6 +226,8 @@ class DogSerializer(serializers.ModelSerializer):
     vaccination_summary = serializers.SerializerMethodField()
     certificate_status = serializers.SerializerMethodField()
     certificate_needed_since = serializers.SerializerMethodField()
+    missing_details = serializers.SerializerMethodField()
+    details_awaiting_approval = serializers.SerializerMethodField()
     cancelled_dates = serializers.SerializerMethodField()
     assigned_dates = serializers.SerializerMethodField()
     # Managed through dog-addresses/, not by writing the dog.
@@ -250,7 +252,7 @@ class DogSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Dog
-        fields = ['id', 'owner', 'owner_details', 'additional_owners', 'additional_owners_details', 'name', 'profile_image', 'food_instructions', 'medical_notes', 'registered_vet', 'address', 'postcode', 'contact_number', 'emergency_contact_number', 'access_instructions', 'alternative_addresses', 'van_placement', 'general_notes', 'daycare_days', 'schedule_type', 'owner_brings_default', 'owner_collects_default', 'owner_brings_default_time', 'owner_collects_default_time', 'preferred_dropoff_time', 'sex', 'date_of_birth', 'last_vaccination_date', 'vaccination_overdue', 'certificate_status', 'certificate_needed_since', 'last_flea_treatment_date', 'last_worm_treatment_date', 'consents', 'enrichment_plan', 'is_spayed', 'daily_rate', 'boarding_rate', 'vaccination_summary', 'cancelled_dates', 'assigned_dates', 'latitude', 'longitude', 'geocode_source', 'created_at']
+        fields = ['id', 'owner', 'owner_details', 'additional_owners', 'additional_owners_details', 'name', 'profile_image', 'food_instructions', 'medical_notes', 'registered_vet', 'address', 'postcode', 'contact_number', 'emergency_contact_number', 'access_instructions', 'alternative_addresses', 'van_placement', 'general_notes', 'daycare_days', 'schedule_type', 'owner_brings_default', 'owner_collects_default', 'owner_brings_default_time', 'owner_collects_default_time', 'preferred_dropoff_time', 'sex', 'date_of_birth', 'last_vaccination_date', 'vaccination_overdue', 'certificate_status', 'certificate_needed_since', 'missing_details', 'details_awaiting_approval', 'last_flea_treatment_date', 'last_worm_treatment_date', 'consents', 'enrichment_plan', 'is_spayed', 'daily_rate', 'boarding_rate', 'vaccination_summary', 'cancelled_dates', 'assigned_dates', 'latitude', 'longitude', 'geocode_source', 'created_at']
         read_only_fields = ['created_at', 'latitude', 'longitude', 'geocode_source', 'cancelled_dates', 'assigned_dates', 'alternative_addresses']
         extra_kwargs = {
             'owner': {'required': False},
@@ -305,6 +307,24 @@ class DogSerializer(serializers.ModelSerializer):
     def get_certificate_needed_since(self, obj):
         since = self._certificate_state(obj)[1]
         return since.isoformat() if since else None
+
+    def _licence_details_state(self, obj):
+        state = getattr(obj, '_licence_details_cache', None)
+        if state is None:
+            state = obj.licence_details_state()
+            obj._licence_details_cache = state
+        return state
+
+    def get_missing_details(self, obj):
+        """The licence details (``Dog.LICENCE_DETAIL_FIELDS``) the owner still
+        owes — missing on the dog and not in a pending profile change. The
+        app nags the owner while this is non-empty, like the certificate."""
+        return self._licence_details_state(obj)[0]
+
+    def get_details_awaiting_approval(self, obj):
+        """Licence details the owner has sent in a profile change staff
+        haven't decided yet."""
+        return self._licence_details_state(obj)[1]
 
     def get_cancelled_dates(self, obj):
         """Upcoming dates the dog has been removed from for the day.

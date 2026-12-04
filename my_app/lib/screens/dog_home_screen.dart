@@ -240,6 +240,69 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
     );
   }
 
+  /// The licence details from the booking form the dog still lacks
+  /// (`Dog.missingDetails`): red with an Add details button while the owner
+  /// owes any — for an owner this is the nag on the dog itself — and a
+  /// quiet note for the ones sent to staff for approval.
+  Widget _buildDetailsBlock() {
+    final owed = _dog.missingDetails;
+    final awaiting = _dog.detailsAwaitingApproval;
+    final color = owed.isNotEmpty ? AppColors.error : AppColors.primary;
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: color.withValues(alpha: 0.25)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Picon(PiconsDuotone.sealCheck, size: 16, color: color),
+              const SizedBox(width: 6),
+              Text('Licence details',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: color)),
+            ],
+          ),
+          if (owed.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                widget.isStaff
+                    ? 'Missing: ${licenceDetailList(owed)} — the owner is being reminded.'
+                    : 'We still need ${licenceDetailList(owed).toLowerCase()} for our licence records.',
+                style: TextStyle(fontSize: 13, color: Colors.grey[800]),
+              ),
+            ),
+          if (awaiting.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 4, bottom: 8),
+              child: Text(
+                widget.isStaff
+                    ? 'Waiting for approval: ${licenceDetailList(awaiting)}.'
+                    : 'Sent for staff to approve: ${licenceDetailList(awaiting)}.',
+                style: TextStyle(fontSize: 13, color: Colors.grey[700]),
+              ),
+            ),
+          if (owed.isNotEmpty)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: _openingEdit ? null : _editDog,
+                icon: const Picon(PiconsDuotone.pencilSimple, size: 16),
+                label: const Text('Add details'),
+                style: TextButton.styleFrom(foregroundColor: color, visualDensity: VisualDensity.compact),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _loadIncidents() async {
     if (!mounted) return;
     setState(() => _loadingIncidents = true);
@@ -638,6 +701,10 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
     if (updatedDog != null) {
       setState(() => _dog = updatedDog);
       // The days may have changed; the calendar reads the board too.
+      _reloadBoardDates();
+    } else {
+      // An owner's save went to staff: the fresh dog moves what they sent
+      // from missing to awaiting approval.
       _reloadBoardDates();
     }
     // A certificate may have been attached or removed either way
@@ -1898,6 +1965,7 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
               accent: _dog.vaccinationOverdue ? Colors.red[700] : null,
             ),
           _buildCertificatesBlock(),
+          if (_dog.needsDetails || _dog.detailsAwaitingApproval.isNotEmpty) _buildDetailsBlock(),
           if (_dog.lastFleaTreatmentDate != null || _dog.lastWormTreatmentDate != null)
             _infoBlock(
               icon: PiconsDuotone.bug,

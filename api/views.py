@@ -65,6 +65,18 @@ def dog_listing_queryset():
     return Dog.objects.select_related('owner__profile').prefetch_related(
         'vaccinations', 'additional_owners__profile', removed_assignments,
         active_assignments, certificates, 'alternative_addresses',
+        pending_profile_changes_prefetch(),
+    )
+
+
+def pending_profile_changes_prefetch():
+    """The dog's undecided owner profile changes, as
+    ``Dog.licence_details_state`` reads them (``pending_profile_changes``)."""
+    return Prefetch(
+        'profile_change_requests',
+        queryset=DogProfileChangeRequest.objects.filter(status='PENDING')
+        .only('id', 'dog_id', 'proposed_changes', 'created_at').order_by('created_at'),
+        to_attr='pending_profile_changes',
     )
 
 
@@ -1212,6 +1224,18 @@ class DogViewSet(viewsets.ModelViewSet):
         return rows
 
     @staticmethod
+    def _details_missing():
+        """``(dog, owed)`` for every dog still owing licence details
+        (``Dog.licence_details_state``) — what the owner is being chased for."""
+        rows = []
+        for dog in Dog.objects.prefetch_related(
+                'additional_owners', pending_profile_changes_prefetch()).order_by('name'):
+            owed, _pending = dog.licence_details_state()
+            if owed:
+                rows.append((dog, owed))
+        return rows
+
+    @staticmethod
     def _dashboard_dog_summary(request, dog):
         return {
             'id': dog.id,
@@ -1243,6 +1267,29 @@ class DogViewSet(viewsets.ModelViewSet):
         Dog.objects.filter(pk=dog.pk).update(certificate_reminder_last_sent=timezone.localdate())
         log_change(dog, action='VACCINATION', actor=request.user,
                    summary='Sent the owner a reminder to add a vaccination certificate')
+        return Response({'sent': sent})
+
+    @action(detail=True, methods=['post'])
+    def remind_details(self, request, pk=None):
+        """Staff-only: push the dog's owners to fill in the licence details
+        they still owe, the same message the daily cadence sends. 400 when
+        nothing is owed or nobody on the app owns the dog."""
+        if not request.user.is_staff:
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied('Staff only.')
+        dog = self.get_object()
+        owed, _pending = dog.licence_details_state()
+        if not owed:
+            return Response({'detail': f'Nothing is missing from {dog.name}\'s details.'}, status=400)
+        from .notifications import notify_details_needed
+        sent = notify_details_needed(dog, owed)
+        if not sent:
+            return Response(
+                {'detail': f'Nobody on the app owns {dog.name} — give the owner a call instead.'},
+                status=400)
+        Dog.objects.filter(pk=dog.pk).update(details_reminder_last_sent=timezone.localdate())
+        log_change(dog, action='MESSAGE', actor=request.user,
+                   summary='Sent the owner a reminder to fill in the licence details')
         return Response({'sent': sent})
 
     @action(detail=False, methods=['get'])
@@ -1295,11 +1342,25 @@ class DogViewSet(viewsets.ModelViewSet):
                 if dog.certificate_reminder_last_sent else None)
             summary['can_remind'] = bool(dog.owner_id) or bool(dog.additional_owners.all())
             certificates.append(summary)
+        details = []
+        for dog, owed in self._details_missing():
+            summary = self._dashboard_dog_summary(request, dog)
+            summary['missing_details'] = owed
+            summary['details_reminder_last_sent'] = (
+                dog.details_reminder_last_sent.isoformat()
+                if dog.details_reminder_last_sent else None)
+            summary['can_remind'] = bool(dog.owner_id) or bool(dog.additional_owners.all())
+            details.append(summary)
+        old_lists = len(unspayed) + len(overdue) + len(certificates)
         return Response({
-            'count': len(unspayed) + len(overdue) + len(certificates),
+            # ``count`` stays the total of the lists older app versions show;
+            # ``total`` adds ``details_missing``, which only newer ones list.
+            'count': old_lists,
+            'total': old_lists + len(details),
             'unspayed_males': {'count': len(unspayed), 'dogs': unspayed},
             'vaccinations_overdue': {'count': len(overdue), 'dogs': overdue},
             'certificates_missing': {'count': len(certificates), 'dogs': certificates},
+            'details_missing': {'count': len(details), 'dogs': details},
         })
 
     def destroy(self, request, *args, **kwargs):
