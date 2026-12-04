@@ -738,6 +738,50 @@ def notify_certificate_needed(dog, status):
     return len(recipients)
 
 
+#: How a push and the staff dialog name each of ``Dog.LICENCE_DETAIL_FIELDS``.
+LICENCE_DETAIL_LABELS = {
+    'registered_vet': 'registered vet',
+    'last_flea_treatment_date': 'last flea treatment date',
+    'last_worm_treatment_date': 'last worming date',
+    'enrichment_plan': 'enrichment plan',
+    'consents': 'consent answers',
+}
+
+
+def details_reminder_text(dog, missing):
+    """Title and body of the "please fill in the licence details" push."""
+    labels = [LICENCE_DETAIL_LABELS.get(field, field) for field in missing]
+    if len(labels) > 1:
+        listed = f"{', '.join(labels[:-1])} and {labels[-1]}"
+    else:
+        listed = labels[0] if labels else 'details'
+    body = (
+        f"We still need {dog.name}'s {listed}. Please add them on {dog.name}'s details "
+        f"in the app — they are required for our licence records."
+    )
+    return 'Details needed for our licence', body
+
+
+def notify_details_needed(dog, missing):
+    """Push the dog's owners to fill in the licence details they owe
+    (``Dog.licence_details_state``). Returns how many people were pushed (0
+    when nobody on the app owns the dog). Shared by the daily cadence and a
+    staff member's Remind, and opens the dog's edit form (``dog_details``)."""
+    title, body = details_reminder_text(dog, missing)
+    data = {
+        'type': 'dog_details',
+        'dog_id': str(dog.id),
+        'click_action': 'FLUTTER_NOTIFICATION_CLICK',
+    }
+    recipients = dog_owner_users(dog)
+    for user in recipients:
+        try:
+            send_push_notification(user, title, body, data, category='dog_updates')
+        except Exception as exc:
+            print(f'Failed to send licence details reminder to {user}: {exc}')
+    return len(recipients)
+
+
 def notify_new_dog_link_request(link_request):
     """Tell request managers a client wants an existing dog linked to their
     account — reviewed on the same screen as booking forms."""

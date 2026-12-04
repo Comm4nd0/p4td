@@ -575,6 +575,9 @@ class MockDataService implements DataService {
   Future<List<VaccinationCertificate>> getVaccinationCertificates(String dogId) async => [];
   @override
   Future<int> sendCertificateReminder(String dogId) async => 1;
+
+  @override
+  Future<int> sendDetailsReminder(String dogId) async => 1;
   @override
   Future<VaccinationCertificate> uploadVaccinationCertificate({required String dogId, required Uint8List bytes, required String filename, DateTime? vaccinationDate}) async => throw UnimplementedError();
   @override

@@ -65,6 +65,7 @@ Dog _dog(
   DateTime? lastVaccination,
   bool vaccinationOverdue = false,
   String certificateStatus = 'OK',
+  List<String> missingDetails = const [],
 }) =>
     Dog(
       id: ref.$1,
@@ -75,6 +76,7 @@ Dog _dog(
       lastVaccinationDate: lastVaccination,
       vaccinationOverdue: vaccinationOverdue,
       certificateStatus: certificateStatus,
+      missingDetails: missingDetails,
     );
 
 BoardingRequest _stay({
@@ -442,6 +444,32 @@ void main() {
       );
       expect(find.text('Vaccination certificate needed'), findsOneWidget);
       expect(find.text('Buddy'), findsNWidgets(2)); // his dog row and the tile subtitle
+      expect(find.text('Nothing needs your attention'), findsNothing);
+    });
+
+    test('a dog owing licence details counts once, however many it owes', () {
+      final attention = ClientAttention.compute(
+        today: _today,
+        dogs: [
+          _dog(_buddy, missingDetails: ['last_flea_treatment_date', 'consents']),
+          _dog(_luna),
+        ],
+        invoices: const [],
+        dayRequests: const [],
+        boarding: const [],
+        queries: const [],
+      );
+      expect(attention.detailsMissing.map((d) => d.name), ['Buddy']);
+      expect(attention.total, 1);
+    });
+
+    testWidgets('missing licence details are a tile that names the dog', (tester) async {
+      await _pump(
+        tester,
+        _FakeDataService(calendarFor: (s, e) => _calendar(s, e)),
+        dogs: [_dog(_buddy, missingDetails: ['registered_vet']), _dog(_luna)],
+      );
+      expect(find.text('Licence details needed'), findsOneWidget);
       expect(find.text('Nothing needs your attention'), findsNothing);
     });
 

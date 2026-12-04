@@ -264,6 +264,13 @@ class Dog {
   /// Since when a certificate has been needed; null when [certificateStatus]
   /// is OK.
   final DateTime? certificateNeededSince;
+  /// Server-computed (`missing_details`): the licence details from the
+  /// booking form the owner still owes — keys of [licenceDetailLabels]. A
+  /// detail sent in a profile change staff haven't decided is not owed; it
+  /// is in [detailsAwaitingApproval] instead. Empty from an older server, so
+  /// it never makes the app nag.
+  final List<String> missingDetails;
+  final List<String> detailsAwaitingApproval;
   /// When the dog was last treated for fleas / wormed, as the owner gave it.
   final DateTime? lastFleaTreatmentDate;
   final DateTime? lastWormTreatmentDate;
@@ -319,6 +326,8 @@ class Dog {
     this.vaccinationOverdue = false,
     this.certificateStatus = 'OK',
     this.certificateNeededSince,
+    this.missingDetails = const [],
+    this.detailsAwaitingApproval = const [],
     this.lastFleaTreatmentDate,
     this.lastWormTreatmentDate,
     this.consents = const {},
@@ -407,6 +416,8 @@ class Dog {
       vaccinationOverdue: json['vaccination_overdue'] ?? false,
       certificateStatus: json['certificate_status']?.toString() ?? 'OK',
       certificateNeededSince: parseApiDate(json['certificate_needed_since']),
+      missingDetails: _stringList(json['missing_details']),
+      detailsAwaitingApproval: _stringList(json['details_awaiting_approval']),
       lastFleaTreatmentDate: parseApiDate(json['last_flea_treatment_date']),
       lastWormTreatmentDate: parseApiDate(json['last_worm_treatment_date']),
       consents: parseConsents(json['consents']),
@@ -424,6 +435,13 @@ class Dog {
 
   /// A certificate is on file but over a year old.
   bool get certificateExpired => certificateStatus == 'EXPIRED';
+
+  /// The owner still owes licence details ([missingDetails]). Everything
+  /// that nags about them reads this.
+  bool get needsDetails => missingDetails.isNotEmpty;
+
+  static List<String> _stringList(Object? json) =>
+      json is List ? [for (final v in json) v.toString()] : const [];
 
   /// All owners (primary + additional) for convenience
   List<OwnerDetails> get allOwners {
@@ -474,6 +492,8 @@ class Dog {
     bool? vaccinationOverdue,
     String? certificateStatus,
     DateTime? certificateNeededSince,
+    List<String>? missingDetails,
+    List<String>? detailsAwaitingApproval,
     DateTime? lastFleaTreatmentDate,
     DateTime? lastWormTreatmentDate,
     Map<String, bool>? consents,
@@ -517,6 +537,8 @@ class Dog {
       vaccinationOverdue: vaccinationOverdue ?? this.vaccinationOverdue,
       certificateStatus: certificateStatus ?? this.certificateStatus,
       certificateNeededSince: certificateNeededSince ?? this.certificateNeededSince,
+      missingDetails: missingDetails ?? this.missingDetails,
+      detailsAwaitingApproval: detailsAwaitingApproval ?? this.detailsAwaitingApproval,
       lastFleaTreatmentDate: lastFleaTreatmentDate ?? this.lastFleaTreatmentDate,
       lastWormTreatmentDate: lastWormTreatmentDate ?? this.lastWormTreatmentDate,
       consents: consents ?? this.consents,

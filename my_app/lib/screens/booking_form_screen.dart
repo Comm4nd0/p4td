@@ -640,17 +640,19 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
             _certificateField(dog),
             const SizedBox(height: 16),
             OptionalDateField(
-              label: 'Last flea treatment (Optional)',
+              label: 'Last flea treatment',
               icon: PiconsDuotone.bug,
               value: dog.lastFleaTreatmentDate,
               onChanged: (date) => setState(() => dog.lastFleaTreatmentDate = date),
+              required: true,
             ),
             const SizedBox(height: 12),
             OptionalDateField(
-              label: 'Last worm treatment (Optional)',
+              label: 'Last worm treatment',
               icon: PiconsDuotone.pill,
               value: dog.lastWormTreatmentDate,
               onChanged: (date) => setState(() => dog.lastWormTreatmentDate = date),
+              required: true,
             ),
             const SizedBox(height: 16),
             const Text(

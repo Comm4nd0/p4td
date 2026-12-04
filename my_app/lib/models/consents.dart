@@ -90,3 +90,43 @@ String consentListing(Map<String, bool> answers) => [
       for (final item in consentItems)
         '${switch (answers[item.key]) { true => 'Yes', false => 'No', null => '—' }}  ${item.short}',
     ].join('\n');
+
+/// The licence details every dog must have on file (`Dog.missingDetails`,
+/// server `Dog.LICENCE_DETAIL_FIELDS`), in the order they are listed, as
+/// the owner reads them.
+const Map<String, String> licenceDetailLabels = {
+  'registered_vet': 'Registered vet',
+  'last_flea_treatment_date': 'Last flea treatment',
+  'last_worm_treatment_date': 'Last worming',
+  'enrichment_plan': 'Enrichment plan',
+  'consents': 'Consent answers',
+};
+
+/// Which of [owed] (`Dog.missingDetails`) a dog form still leaves blank —
+/// what stops an owner saving. Details the dog already has, or that are
+/// waiting for staff approval, aren't in [owed] and so never block.
+List<String> licenceDetailsStillBlank(
+  List<String> owed, {
+  required String vet,
+  required DateTime? fleaTreatment,
+  required DateTime? wormTreatment,
+  required String enrichmentPlan,
+  required Map<String, bool> consents,
+}) {
+  bool blank(String field) => switch (field) {
+        'registered_vet' => vet.trim().isEmpty,
+        'last_flea_treatment_date' => fleaTreatment == null,
+        'last_worm_treatment_date' => wormTreatment == null,
+        'enrichment_plan' => enrichmentPlan.trim().isEmpty,
+        'consents' => unansweredConsents(consents).isNotEmpty,
+        _ => false,
+      };
+  return [for (final field in owed) if (blank(field)) field];
+}
+
+/// "Registered vet, Last worming and Consent answers" for [fields].
+String licenceDetailList(List<String> fields) {
+  final labels = [for (final f in fields) licenceDetailLabels[f] ?? f];
+  if (labels.length < 2) return labels.join();
+  return '${labels.sublist(0, labels.length - 1).join(', ')} and ${labels.last}';
+}

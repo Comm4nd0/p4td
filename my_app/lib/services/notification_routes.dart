@@ -90,6 +90,11 @@ NotificationDestination? notificationDestination(Map<String, dynamic> data) {
       return NotificationDestination(
           initialRoute: 'vaccination_certificate', routePayload: value('dog_id'));
 
+    // Licence details still owed (the daily cadence or a staff member's
+    // Remind) — owner: straight into the dog's details form.
+    case 'dog_details':
+      return NotificationDestination(initialRoute: 'dog_details', routePayload: value('dog_id'));
+
     // Traffic alerts — the dogs tab.
     case 'traffic_alert':
       return const NotificationDestination(initialRoute: 'dogs');

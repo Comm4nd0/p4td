@@ -16,6 +16,12 @@ its owners chased on an escalating cadence — the day it is first noticed,
 then 3 and 7 days on, then weekly, capped — see
 ``_send_certificate_reminders``. Staff can send the same push by hand from the
 dashboard's Dog health row (``dogs/<id>/remind_certificate/``).
+
+The licence details from the booking form (vet, flea and worm dates,
+enrichment plan, consent answers — ``Dog.licence_details_state``) are chased
+on the same cadence while any is owed, see ``_send_details_reminders``; a
+detail the owner has sent for approval is not owed. Staff send the same push
+with ``dogs/<id>/remind_details/``.
 """
 from datetime import timedelta
 
@@ -26,7 +32,7 @@ from django.core.management.base import CommandError
 
 from api.management.push_command import PushCommand
 from api.models import Dog, VaccinationRecord
-from api.notifications import notify_certificate_needed, send_push_notification
+from api.notifications import notify_certificate_needed, notify_details_needed, send_push_notification
 from api.cron_heartbeat import ping_heartbeat
 
 
@@ -187,6 +193,51 @@ class Command(PushCommand):
             return 0
         return 1
 
+    def _send_details_reminders(self, today):
+        """Escalating pushes while a dog owes licence details.
+
+        Same cadence and cap as the certificate (``certificate_reminder_gap``,
+        ``CERTIFICATE_REMINDER_MAX``). There is no natural start date to key
+        on, so the count itself is the state: it drops back to 0 whenever
+        nothing is owed, and a dog that falls short again starts afresh.
+        """
+        from api.views import pending_profile_changes_prefetch
+        sent = 0
+        dogs = Dog.objects.select_related('owner').prefetch_related(
+            'additional_owners', pending_profile_changes_prefetch()).order_by('name')
+        for dog in dogs:
+            try:
+                sent += self._send_details_reminder(dog, today)
+            except Exception as exc:
+                self.errors += 1
+                self.stderr.write(f'Licence details reminder failed for dog {dog.pk}: {exc!r}')
+        return sent
+
+    def _send_details_reminder(self, dog, today):
+        owed, _pending = dog.licence_details_state()
+        if not owed:
+            if dog.details_reminders_sent:
+                Dog.objects.filter(pk=dog.pk).update(details_reminders_sent=0)
+            return 0
+        if not dog.owner_id and not dog.additional_owners.all():
+            return 0
+        count = dog.details_reminders_sent
+        if count >= self.CERTIFICATE_REMINDER_MAX:
+            return 0
+        last = dog.details_reminder_last_sent
+        if count and last and (today - last).days < self.certificate_reminder_gap(count):
+            return 0
+        # Mark before sending: at-most-once, as for the certificate.
+        Dog.objects.filter(pk=dog.pk).update(
+            details_reminders_sent=count + 1, details_reminder_last_sent=today)
+        with self.dispatch() as outcome:
+            notify_details_needed(dog, owed)
+        if outcome.demonstrably_failed:
+            Dog.objects.filter(pk=dog.pk).update(
+                details_reminders_sent=count, details_reminder_last_sent=last)
+            return 0
+        return 1
+
     def _send_record_reminder(self, record, flags, title, body):
         """One record milestone: mark, send, and un-mark if FCM took nothing.
 
@@ -229,6 +280,7 @@ class Command(PushCommand):
 
         sent += self._send_annual_reminders(today)
         certificates_sent = self._send_certificate_reminders(today)
+        details_sent = self._send_details_reminders(today)
 
         base = VaccinationRecord.objects.select_related('dog', 'dog__owner').prefetch_related(
             'dog__additional_owners'
@@ -297,7 +349,8 @@ class Command(PushCommand):
                         self.stderr.write(f'Failed to notify staff {user}: {exc}')
 
         self.stdout.write(
-            f'Sent {sent} vaccination reminder(s) and {certificates_sent} certificate reminder(s).')
+            f'Sent {sent} vaccination reminder(s), {certificates_sent} certificate reminder(s) '
+            f'and {details_sent} licence details reminder(s).')
         if self.errors:
             # Everything that could be sent was; say so loudly and leave the
             # heartbeat unpinged so the monitor notices.

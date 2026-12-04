@@ -210,6 +210,12 @@ class Dog(models.Model):
     # form); who changed an answer, and when, is in the activity log.
     consents = models.JSONField(default=dict, blank=True, help_text="The owner's answers to the licence consents, {key: true/false}; keys in api/consents.py.")
     enrichment_plan = models.TextField(blank=True, default='', help_text='Licence condition 7.1: the enrichment programme agreed with the owner — grooming, socialisation and play.')
+    # Escalating "please fill in the licence details" pushes
+    # (send_vaccination_reminders), the same cadence as the certificate. The
+    # count drops back to 0 when nothing is owed, so a dog that falls short
+    # again later starts afresh without any update path resetting it.
+    details_reminders_sent = models.PositiveSmallIntegerField(default=0, help_text='How many escalating licence-details reminders have gone out while details are owed.')
+    details_reminder_last_sent = models.DateField(null=True, blank=True, help_text='When the owners were last pushed about missing licence details, by the daily command or a staff member.')
     is_spayed = models.BooleanField(default=False, help_text='Whether the dog has been spayed/neutered. Staff-only field.')
     daily_rate = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True, help_text='Per-day billing rate override for this dog. Blank = standard day care price from Service Pricing. Staff-only field.')
     boarding_rate = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True, help_text='Per-night boarding rate override for this dog. Blank = standard boarding price from Service Pricing. Staff-only field.')
@@ -270,6 +276,63 @@ class Dog(models.Model):
         if expires < today:
             return self.CERTIFICATE_EXPIRED, expires
         return self.CERTIFICATE_OK, None
+
+    #: The booking form's licence answers every dog must have on file, in the
+    #: order the app lists them. ``consents`` counts as missing while any
+    #: question in api/consents.py is unanswered.
+    LICENCE_DETAIL_FIELDS = (
+        'registered_vet',
+        'last_flea_treatment_date',
+        'last_worm_treatment_date',
+        'enrichment_plan',
+        'consents',
+    )
+
+    @classmethod
+    def _licence_details_missing_in(cls, values):
+        from .consents import CONSENT_KEYS
+        missing = []
+        for field in cls.LICENCE_DETAIL_FIELDS:
+            value = values.get(field)
+            if field == 'consents':
+                answers = value if isinstance(value, dict) else {}
+                if any(answers.get(key) is None for key in CONSENT_KEYS):
+                    missing.append(field)
+            elif value is None or (isinstance(value, str) and not value.strip()):
+                missing.append(field)
+        return missing
+
+    def licence_details_state(self):
+        """``(owed, awaiting_approval)``: the licence details still to come
+        from the owner, and the ones they have filled in on a profile change
+        staff haven't decided yet.
+
+        Owners can't write the dog directly — their edit becomes a
+        DogProfileChangeRequest — so a detail sent for approval is no longer
+        the owner's to do and isn't nagged about or chased. Reads the
+        ``pending_profile_changes`` prefetch when one is loaded.
+        """
+        values = {field: getattr(self, field) for field in self.LICENCE_DETAIL_FIELDS}
+        on_record = self._licence_details_missing_in(values)
+        if not on_record:
+            return [], []
+        pending = getattr(self, 'pending_profile_changes', None)
+        if pending is None:
+            pending = list(self.profile_change_requests.filter(status='PENDING').order_by('created_at'))
+        proposed = dict(values)
+        proposed['consents'] = dict(values['consents'] or {})
+        for change in pending:
+            for field, value in (change.proposed_changes or {}).items():
+                if field not in self.LICENCE_DETAIL_FIELDS:
+                    continue
+                if field == 'consents':
+                    if isinstance(value, dict):
+                        proposed['consents'].update(
+                            {k: v for k, v in value.items() if v is not None})
+                elif value not in (None, ''):
+                    proposed[field] = value
+        owed = self._licence_details_missing_in(proposed)
+        return owed, [field for field in on_record if field not in owed]
 
     @property
     def vaccination_overdue(self):

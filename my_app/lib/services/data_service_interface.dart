@@ -271,6 +271,9 @@ abstract class DataService {
   /// Returns how many people were pushed; throws with the server's sentence
   /// when nobody can be reached or the certificate is current.
   Future<int> sendCertificateReminder(String dogId);
+  /// Staff: push the dog's owners to fill in the licence details they still
+  /// owe, now. Same return and errors as [sendCertificateReminder].
+  Future<int> sendDetailsReminder(String dogId);
   Future<VaccinationCertificate> uploadVaccinationCertificate({
     required String dogId,
     required Uint8List bytes,

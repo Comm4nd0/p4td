@@ -9,12 +9,20 @@ import '../utils/date_formats.dart';
 /// booking form, staff's Add Dog and the dog's own details: an optional date
 /// (flea treatment, worming) and the licence consents.
 
-/// An optional date: tap to pick (never in the future), the cross clears it.
+/// A date: tap to pick (never in the future), the cross clears it.
+///
+/// With [required] it is part of the form's validation, like the consents:
+/// the form won't submit until a date is picked.
 class OptionalDateField extends StatelessWidget {
   final String label;
   final PiconDuotoneData icon;
   final DateTime? value;
   final ValueChanged<DateTime?> onChanged;
+  final bool required;
+
+  /// Shown under the field when the screen validates by hand rather than
+  /// through a Form (the dog's own details).
+  final String? errorText;
 
   const OptionalDateField({
     super.key,
@@ -22,11 +30,26 @@ class OptionalDateField extends StatelessWidget {
     required this.icon,
     required this.value,
     required this.onChanged,
+    this.required = false,
+    this.errorText,
   });
 
   @override
   Widget build(BuildContext context) {
+    if (!required) return _field(context, null);
+    return FormField<DateTime>(
+      validator: (_) => value == null ? 'Required' : null,
+      builder: (state) => _field(context, state),
+    );
+  }
+
+  Widget _field(BuildContext context, FormFieldState<DateTime>? state) {
     final value = this.value;
+    void changed(DateTime? date) {
+      onChanged(date);
+      if (state != null && state.hasError) state.reset();
+    }
+
     return InkWell(
       onTap: () async {
         final now = DateTime.now();
@@ -37,18 +60,19 @@ class OptionalDateField extends StatelessWidget {
           lastDate: now,
           helpText: label,
         );
-        if (picked != null) onChanged(picked);
+        if (picked != null) changed(picked);
       },
       child: InputDecorator(
         decoration: InputDecoration(
           labelText: label,
           prefixIcon: Picon(icon),
+          errorText: state?.errorText ?? errorText,
           suffixIcon: value == null
               ? null
               : IconButton(
                   tooltip: 'Clear',
                   icon: const Picon(PiconsDuotone.x),
-                  onPressed: () => onChanged(null),
+                  onPressed: () => changed(null),
                 ),
         ),
         child: Text(value == null ? 'Not set' : ukLongDate(value)),
@@ -66,6 +90,10 @@ class ConsentAnswersField extends StatelessWidget {
   final ValueChanged<Map<String, bool>> onChanged;
   final bool requireAll;
 
+  /// Mark the unanswered questions red without a Form — for a screen that
+  /// validates by hand (the dog's own details).
+  final bool showMissing;
+
   /// Who the questions are put to: "your dog" for an owner, the dog's name
   /// or "the owner" for staff recording a paper form.
   final String intro;
@@ -75,6 +103,7 @@ class ConsentAnswersField extends StatelessWidget {
     required this.answers,
     required this.onChanged,
     this.requireAll = false,
+    this.showMissing = false,
     this.intro = 'Do you consent to your dog…',
   });
 
@@ -85,7 +114,8 @@ class ConsentAnswersField extends StatelessWidget {
           ? 'Please answer Yes or No to every question'
           : null,
       builder: (state) {
-        final missing = state.hasError ? unansweredConsents(answers).toSet() : const <ConsentItem>{};
+        final flagged = state.hasError || (showMissing && unansweredConsents(answers).isNotEmpty);
+        final missing = flagged ? unansweredConsents(answers).toSet() : const <ConsentItem>{};
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -139,9 +169,9 @@ class ConsentAnswersField extends StatelessWidget {
                   ],
                 ),
               ),
-            if (state.hasError)
+            if (flagged)
               Text(
-                state.errorText!,
+                state.errorText ?? 'Please answer Yes or No to every question',
                 style: const TextStyle(color: AppColors.error, fontSize: 12),
               ),
           ],

@@ -25,6 +25,9 @@ class ClientAttention {
   final List<Dog> vaccinationDueSoon;
   /// Dogs with no current vet certificate on file (`Dog.needsCertificate`).
   final List<Dog> certificatesMissing;
+  /// Dogs still owing licence details from the booking form
+  /// (`Dog.needsDetails`): vet, flea/worm dates, enrichment, consents.
+  final List<Dog> detailsMissing;
   final int pendingDayRequests;
   final int pendingBoarding;
   final int unreadReplies;
@@ -39,6 +42,7 @@ class ClientAttention {
     this.vaccinationOverdue = const [],
     this.vaccinationDueSoon = const [],
     this.certificatesMissing = const [],
+    this.detailsMissing = const [],
     this.pendingDayRequests = 0,
     this.pendingBoarding = 0,
     this.unreadReplies = 0,
@@ -52,6 +56,7 @@ class ClientAttention {
       vaccinationOverdue.length +
       vaccinationDueSoon.length +
       certificatesMissing.length +
+      detailsMissing.length +
       pendingDayRequests +
       pendingBoarding +
       unreadReplies +
@@ -101,6 +106,10 @@ class ClientAttention {
       certificatesMissing: [
         for (final dog in dogs)
           if (dog.needsCertificate) dog,
+      ],
+      detailsMissing: [
+        for (final dog in dogs)
+          if (dog.needsDetails) dog,
       ],
       pendingDayRequests: dayRequests.where((r) => r.status == RequestStatus.pending).length,
       pendingBoarding: boarding.where((r) => r.status == BoardingRequestStatus.pending).length,
@@ -173,6 +182,15 @@ class ClientAttentionSection extends StatelessWidget {
           count: a.certificatesMissing.length,
           countColor: AppColors.error,
           onTap: () => onOpenCertificateUpload(a.certificatesMissing),
+        ),
+      if (a.detailsMissing.isNotEmpty)
+        ActionItemTile(
+          icon: PiconsDuotone.sealCheck,
+          label: 'Licence details needed',
+          subtitle: _names(a.detailsMissing),
+          count: a.detailsMissing.length,
+          countColor: AppColors.error,
+          onTap: () => onOpenDogDetails(a.detailsMissing),
         ),
       if (a.vaccinationOverdue.isNotEmpty)
         ActionItemTile(
