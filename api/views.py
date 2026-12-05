@@ -7928,15 +7928,23 @@ class IntakeRequestViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         instance = serializer.save(owner=self.request.user)
 
-        # Mirror the address onto the profile so the next form prefills it.
-        # Phone numbers are not mirrored: a client's numbers live on each dog
-        # (contact_number / emergency_contact_number), which the approval
-        # fills; nor are pickup instructions (Dog.access_instructions).
+        # The form doubles as the owner's contact details, so mirror them onto
+        # the profile — the profile is what staff screens read from. Pickup
+        # instructions are not mirrored: they belong to the dogs the approval
+        # creates (Dog.access_instructions).
         try:
             profile = instance.owner.profile
-            if instance.address and profile.address != instance.address:
-                profile.address = instance.address
-                profile.save(update_fields=['address'])
+            changed = False
+            for src, dest in (
+                ('phone_number', 'phone_number'),
+                ('address', 'address'),
+            ):
+                value = getattr(instance, src)
+                if value and getattr(profile, dest) != value:
+                    setattr(profile, dest, value)
+                    changed = True
+            if changed:
+                profile.save()
         except UserProfile.DoesNotExist:
             pass
 
@@ -8193,6 +8201,16 @@ class DogLinkRequestViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         instance = serializer.save(owner=self.request.user)
+
+        # The number is what staff will ring, so keep it on the profile too —
+        # but only fill a gap; the booking form is the place that overwrites.
+        try:
+            profile = instance.owner.profile
+            if instance.phone_number and not profile.phone_number:
+                profile.phone_number = instance.phone_number
+                profile.save(update_fields=['phone_number'])
+        except UserProfile.DoesNotExist:
+            pass
 
         try:
             from .notifications import notify_new_dog_link_request

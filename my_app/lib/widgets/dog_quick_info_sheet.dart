@@ -103,7 +103,8 @@ class _DogQuickInfoSheetState extends State<DogQuickInfoSheet> {
   String? get _imageUrl =>
       widget.assignment?.dogProfileImage ?? _dog?.profileImageUrl ?? widget.dogImageUrl;
   String? get _ownerName => widget.assignment?.ownerName ?? _dog?.ownerDetails?.displayName;
-  String? get _phone => _firstNonEmpty(_dog?.contactNumber, widget.assignment?.ownerPhone);
+  String? get _phone => _firstNonEmpty(
+      _dog?.contactNumber, widget.assignment?.ownerPhone, _dog?.ownerDetails?.phoneNumber);
   String? get _emergencyPhone => _firstNonEmpty(_dog?.emergencyContactNumber);
   String? get _address => _firstNonEmpty(widget.assignment?.ownerAddress, _dog?.address);
   String? get _pickupInstructions =>
