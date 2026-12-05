@@ -4,9 +4,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../models/dog.dart';
 
 /// Staff's "Contact Info" on a dog: the dog's own contact and emergency
-/// numbers — the only phone numbers the app keeps for clients — and who owns
-/// it, by name and email. Numbers live on the dog, not on the owner's
-/// profile, so two people sharing a dog never disagree about which to ring.
+/// numbers first — the ones to ring by default — then who owns it, each with
+/// their email and their own profile number when they have given one.
 class DogContactInfoDialog extends StatelessWidget {
   final Dog dog;
 
@@ -63,7 +62,7 @@ class DogContactInfoDialog extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
                 child: Text(owners.length == 1 ? 'Owner' : 'Owners', style: labelStyle),
               ),
-              for (final owner in owners)
+              for (final owner in owners) ...[
                 ListTile(
                   leading: const Picon(PiconsDuotone.user),
                   title: Text(owner.displayName),
@@ -73,6 +72,16 @@ class DogContactInfoDialog extends StatelessWidget {
                       : Text(owner.email),
                   onTap: owner.email.isEmpty ? null : () => _email(owner.email),
                 ),
+                if (_nonEmpty(owner.phoneNumber) case final phone?)
+                  ListTile(
+                    contentPadding: const EdgeInsets.only(left: 56, right: 16),
+                    dense: true,
+                    leading: const Picon(PiconsDuotone.phone, size: 18),
+                    title: Text(phone),
+                    subtitle: const Text("Owner's own number"),
+                    onTap: () => _call(phone),
+                  ),
+              ],
             ],
           ],
         ),

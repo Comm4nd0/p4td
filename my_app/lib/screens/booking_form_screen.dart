@@ -391,7 +391,7 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
             TextFormField(
               controller: _phoneController,
               decoration: const InputDecoration(
-                labelText: 'Contact Number',
+                labelText: 'Phone Number',
                 prefixIcon: Picon(PiconsDuotone.phone),
               ),
               keyboardType: TextInputType.phone,
