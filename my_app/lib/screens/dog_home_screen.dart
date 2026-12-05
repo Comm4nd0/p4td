@@ -24,7 +24,7 @@ import '../widgets/vaccination_certificate_tile.dart';
 import 'gallery_screen.dart';
 import 'vaccination_certificate_screen.dart';
 import 'edit_dog_screen.dart';
-import 'owner_details_dialog.dart';
+import '../widgets/dog_contact_info_dialog.dart';
 import 'query_detail_screen.dart';
 import 'dog_notes_screen.dart';
 import 'vaccinations_screen.dart';
@@ -504,26 +504,8 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
     }
   }
 
-  Future<void> _showOwnerDetails() async {
-    if (_dog.ownerDetails == null) return;
-
-    final allOwners = _dog.allOwners;
-
-    if (allOwners.length <= 1) {
-      // Single owner - show details directly
-      await _showOwnerDetailsFor(_dog.ownerDetails!.userId);
-    } else {
-      // Multiple owners - show picker
-      if (!mounted) return;
-      final selected = await _pickOwner('Select Owner', allOwners);
-      if (selected != null && mounted) {
-        await _showOwnerDetailsFor(selected.userId);
-      }
-    }
-  }
-
-  /// Which of a dog's owners: one dialog for both "see details" and
-  /// "message", by name with the email underneath to tell namesakes apart.
+  /// Which of a dog's owners to message, by name with the email underneath
+  /// to tell namesakes apart.
   Future<OwnerDetails?> _pickOwner(String title, List<OwnerDetails> owners) {
     return showDialog<OwnerDetails>(
       context: context,
@@ -542,31 +524,6 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
         )).toList(),
       ),
     );
-  }
-
-  Future<void> _showOwnerDetailsFor(int ownerId) async {
-    try {
-      final profile = await _dataService.getOwnerProfile(ownerId);
-      if (mounted) {
-        showDialog(
-          context: context,
-          builder: (context) => OwnerDetailsDialog(
-            ownerProfile: profile,
-            ownerId: ownerId,
-            isStaff: widget.isStaff,
-            onUpdated: () {
-              // Refresh if needed
-            },
-          ),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to load owner details: $e')),
-        );
-      }
-    }
   }
 
   Future<void> _contactOwner() async {
@@ -2230,13 +2187,11 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
                               _dog.name,
                               style: Theme.of(context).textTheme.headlineMedium,
                             ),
-                            if (widget.isStaff && _dog.ownerDetails != null)
+                            if (widget.isStaff)
                               TextButton.icon(
-                                onPressed: _showOwnerDetails,
-                                icon: Picon(PiconsDuotone.user, size: 18),
-                                label: Text(_dog.additionalOwners.isEmpty
-                                  ? 'Owner Info'
-                                  : 'Owners (${1 + _dog.additionalOwners.length})'),
+                                onPressed: () => DogContactInfoDialog.show(context, _dog),
+                                icon: Picon(PiconsDuotone.phone, size: 18),
+                                label: const Text('Contact Info'),
                                 style: TextButton.styleFrom(
                                   padding: const EdgeInsets.symmetric(horizontal: 0, vertical: 4),
                                 ),

@@ -8358,9 +8358,10 @@ class IntakeRequestTests(TestCase):
         req = IntakeRequest.objects.get(pk=resp.data['id'])
         self.assertEqual(req.owner, self.owner)
         self.assertEqual(req.dogs.count(), 2)
-        # Contact details are mirrored onto the owner's profile.
+        # The address is mirrored onto the profile; the number is not —
+        # client numbers live on the dogs the approval creates.
         self.owner.profile.refresh_from_db()
-        self.assertEqual(self.owner.profile.phone_number, '07700 900123')
+        self.assertFalse(self.owner.profile.phone_number)
         self.assertEqual(self.owner.profile.address, '1 Kennel Lane, Marlow')
 
     def test_booking_form_requires_a_dog(self):
@@ -8558,9 +8559,10 @@ class DogLinkRequestTests(TestCase):
         self.assertIsNone(resp.data['candidates'])
         req = DogLinkRequest.objects.get()
         self.assertEqual(req.owner, self.owner)
-        # The number fills a gap on the profile.
+        # The number stays on the request (it fills the dog's contact number
+        # on approval); it is not copied onto the profile.
         self.owner.profile.refresh_from_db()
-        self.assertEqual(self.owner.profile.phone_number, '+44 7700 900123')
+        self.assertFalse(self.owner.profile.phone_number)
         # Managers are told, like a booking form.
         manager = User.objects.create_user(username='manager', password='pw', is_staff=True)
         manager.profile.can_manage_requests = True
