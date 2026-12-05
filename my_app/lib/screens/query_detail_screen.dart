@@ -205,11 +205,7 @@ class _QueryDetailScreenState extends State<QueryDetailScreen> with WidgetsBindi
       if (!mounted) return;
       showDialog(
         context: context,
-        builder: (context) => OwnerDetailsDialog(
-          ownerProfile: profile,
-          ownerId: query.ownerId,
-          isStaff: widget.isStaff,
-        ),
+        builder: (context) => OwnerDetailsDialog(ownerProfile: profile),
       );
     } catch (e) {
       if (mounted) {

@@ -824,10 +824,9 @@ class DailyDogAssignmentSerializer(serializers.ModelSerializer):
         return '\n\n'.join(lines)
 
     def get_owner_phone(self, obj):
-        try:
-            return obj.dog.owner.profile.phone_number
-        except Exception:
-            return None
+        # Client numbers live on the dog, not the owner's profile; the field
+        # keeps its name for app builds that read it.
+        return obj.dog.contact_number or None
 
     def get_pickup_instructions(self, obj):
         # Per dog: the field name is kept for app builds that read it here.

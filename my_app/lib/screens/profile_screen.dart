@@ -291,7 +291,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         // round-trip the stored address so saving here never wipes what older
         // app builds use.
         address: _profile!.address,
-        phoneNumber: _phoneController.text,
+        phoneNumber: _profile!.isStaff ? _phoneController.text : _profile!.phoneNumber,
         notifyFeed: _notifyFeed,
         notifyTraffic: _notifyTraffic,
         notifyBookings: _notifyBookings,
@@ -790,15 +790,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 ),
                                 textCapitalization: TextCapitalization.words,
                               ),
-                              const SizedBox(height: 12),
-                              TextField(
-                                controller: _phoneController,
-                                decoration: const InputDecoration(
-                                  labelText: 'Phone Number',
-                                  prefixIcon: Picon(PiconsDuotone.phone),
+                              // Clients' numbers live on their dogs (contact
+                              // and emergency numbers); a staff member's own
+                              // number is still theirs to keep here.
+                              if (_profile!.isStaff) ...[
+                                const SizedBox(height: 12),
+                                TextField(
+                                  controller: _phoneController,
+                                  decoration: const InputDecoration(
+                                    labelText: 'Phone Number',
+                                    prefixIcon: Picon(PiconsDuotone.phone),
+                                  ),
+                                  keyboardType: TextInputType.phone,
                                 ),
-                                keyboardType: TextInputType.phone,
-                              ),
+                              ],
                             ],
                           ),
                         ),
