@@ -331,16 +331,16 @@ class _AddDogScreenState extends State<AddDogScreen> {
                           const Center(child: CircularProgressIndicator())
                         else
                           OwnerPickerField(
-                            labelText: 'Assign Owner',
+                            labelText: 'Assign Owner (optional)',
                             prefixIcon: const Picon(PiconsDuotone.userFocus),
                             owners: _owners,
                             value: int.tryParse(_selectedOwnerId ?? ''),
+                            allowNone: true,
                             onChanged: (value) {
                               setState(() {
                                 _selectedOwnerId = value?.toString();
                               });
                             },
-                            validator: (value) => value == null ? 'Required for staff' : null,
                           ),
                         const SizedBox(height: 24),
                       ],
