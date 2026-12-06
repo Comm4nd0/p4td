@@ -915,6 +915,13 @@ class DogCRUDTests(TestCase):
         self.assertEqual(resp.status_code, 201)
         self.assertEqual(resp.data['name'], 'Buddy')
 
+    def test_staff_create_without_owner_leaves_dog_ownerless(self):
+        # The creator used to be made the owner, which put staff accounts on dogs.
+        self.client.login(username='staff', password='pw')
+        resp = self.client.post('/api/dogs/', {'name': 'Stray'}, format='json')
+        self.assertEqual(resp.status_code, 201, resp.data)
+        self.assertIsNone(Dog.objects.get(id=resp.data['id']).owner)
+
     def test_owner_cannot_create_dog(self):
         self.client.login(username='owner', password='pw')
         resp = self.client.post('/api/dogs/', {'name': 'Buddy'}, format='json')

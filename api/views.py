@@ -1020,17 +1020,17 @@ class DogViewSet(viewsets.ModelViewSet):
         }, status=201)
 
     def perform_create(self, serializer):
-        # Staff must assign an owner when creating a dog
+        # Only staff create dogs (get_permissions), and the owner is optional:
+        # most of the client book isn't on the app, so a dog created without one
+        # stays ownerless until Link My Dog or a staff edit gives it one. The
+        # creator is never made the owner — that put staff accounts on dogs.
         self._handle_image_upload(serializer)
         if not _user_can_manage_payments(self.request.user):
             for field in ('daily_rate', 'boarding_rate'):
                 serializer.validated_data.pop(field, None)
         # The change log credits the creation to whoever is signed in.
         with acting_as(self.request.user):
-            if 'owner' in self.request.data:
-                dog = serializer.save()
-            else:
-                dog = serializer.save(owner=self.request.user)
+            dog = serializer.save()
         self._maybe_geocode(dog)
 
     def update(self, request, *args, **kwargs):
