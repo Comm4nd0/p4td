@@ -1,8 +1,6 @@
-Change your dog's days straight from your calendar.
+Keeping your dog's details complete.
 
-• On the Dashboard calendar and My Calendar, each booked day now has Cancel or move on your dog's row, and days your dog isn't in offer Request an extra day. If more than one of your dogs is free that day, the app asks who it is for. You no longer need to open your dog's profile to change a day.
-• Every calendar and date picker now starts the week on Monday.
-• Your dog's profile can record when they last had flea and worm treatment.
-• The booking form now asks the consent questions our animal activity licence requires, plus your dog's vet and enrichment plan. You can see and update your answers on your dog's profile.
-• App lock is stronger: while the app is locked, screen readers can no longer read what is behind the lock screen, and setting the phone's clock back no longer gets past it.
-• Vaccination certificates you opened are removed from your phone when you sign out.
+• Our animal activity licence needs a few details for every dog: their vet, when they last had flea and worm treatment, their enrichment plan and your answers to the consent questions. If any are missing, the app now tells you — a Licence details needed item in Needs Your Attention, a red strip on your dog's card and an Add details button on their profile — and sends a reminder until they're filled in. Details you've already sent for approval don't count as missing.
+• For staff: a dog's profile now has Contact Info, showing the dog's contact and emergency numbers first (tap to call), then each owner with their email and phone number.
+• For staff: Dog health lists dogs with missing licence details, with a Remind button.
+• For staff: a dog can be added without an owner, ready to be linked to the client's account later.
