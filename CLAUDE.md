@@ -526,9 +526,9 @@ longer than Play allows, so it cannot simply be copied.
 >
 > | | Version | pubspec commit | Note |
 > |---|---|---|---|
-> | Live on the App Store | **1.12.80** | `c64f47b` | Released 2026-11-27; verified against Apple's UK lookup API on 2026-12-03. Tapping a notification opens what it is about, including from a closed app; feed pushes open the feed on their post; profile-change, gallery-photo and waitlist pushes have a destination. |
-> | Live on Google Play | **1.12.80** | `c64f47b` | Build 524; the `v1.12.80` promotion succeeded on 2026-11-26. The public listing's version wasn't readable on 2026-12-03; rollout percentage not checked in Play Console. |
-> | Release in progress | 1.12.83 | see tag `v1.12.83` | Tagged 2026-12-03. Change days from the dashboard calendar and My Calendar, Monday-first weeks, flea/worm dates, licence consents/vet/enrichment plan on the booking form, stronger app lock, certificates cleared on sign-out. 1.12.81–82 carried the code and were never tagged; 1.12.83 adds only the notes. Notes diffed from `c64f47b`. |
+> | Live on the App Store | **1.12.83** | `64bbc92` | Released 2026-12-04; verified against Apple's UK lookup API on 2026-12-06. Change days from the dashboard calendar and My Calendar, Monday-first weeks, flea/worm dates, licence consents/vet/enrichment plan on the booking form, stronger app lock, certificates cleared on sign-out. |
+> | Live on Google Play | **1.12.83** | `64bbc92` | Build 527; the `v1.12.83` promotion succeeded on 2026-12-03. Rollout percentage not checked in Play Console. |
+> | Release in progress | 1.12.88 | see tag `v1.12.88` | Tagged 2026-12-06. Licence details chased like the certificate, Contact Info on the dog profile, ownerless dogs from Add Dog. 1.12.84–87 carried the code and were never tagged; 1.12.88 adds only the notes. Notes diffed from `64bbc92`. |
 >
 > **Release notes must be diffed from the live row, never from memory or from
 > the last notes file.** Two releases in a row had What's New written against
