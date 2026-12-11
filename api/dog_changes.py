@@ -61,6 +61,7 @@ TRACKED_FIELDS = {
     'general_notes': 'General notes',
     'daycare_days': 'Daycare days',
     'schedule_type': 'Schedule type',
+    'fortnightly_start_date': 'Fortnightly first attendance week',
     'owner_brings_default': 'Owner brings',
     'owner_collects_default': 'Owner collects',
     'owner_brings_default_time': 'Drop-off time',

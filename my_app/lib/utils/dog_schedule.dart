@@ -1,4 +1,5 @@
 import '../models/date_change_request.dart';
+import '../models/dog.dart';
 
 /// Pure, side-effect-free helpers for a dog's daycare schedule.
 ///
@@ -48,6 +49,36 @@ Map<DateTime, ({DateChangeRequest request, bool isAdd})> _latestRequestByDate(
   return latest;
 }
 
+/// Whether the recurring schedule includes [date]. For fortnightly routines,
+/// [fortnightlyStartDate] names any date in the first attendance week; the
+/// selected weekdays repeat every other Monday-based calendar week.
+bool isRegularAttendanceDate({
+  required DateTime date,
+  required Set<int> daycareWeekdays,
+  ScheduleType scheduleType = ScheduleType.weekly,
+  DateTime? fortnightlyStartDate,
+}) {
+  if (scheduleType == ScheduleType.adHoc ||
+      !daycareWeekdays.contains(date.weekday)) {
+    return false;
+  }
+  if (scheduleType == ScheduleType.weekly) return true;
+  if (fortnightlyStartDate == null) return false;
+
+  // Use UTC calendar dates for week arithmetic so a local DST change cannot
+  // turn a Monday-to-Monday interval into 6 days 23 hours.
+  final day = DateTime.utc(date.year, date.month, date.day);
+  final start = DateTime.utc(
+    fortnightlyStartDate.year,
+    fortnightlyStartDate.month,
+    fortnightlyStartDate.day,
+  );
+  final dayWeek = day.subtract(Duration(days: day.weekday - 1));
+  final startWeek = start.subtract(Duration(days: start.weekday - 1));
+  final weeks = dayWeek.difference(startWeek).inDays ~/ 7;
+  return weeks >= 0 && weeks.isEven;
+}
+
 /// Compute the dog's upcoming booked daycare dates, from today up to (but not
 /// including) [monthsAhead] months from [now] (three by default).
 ///
@@ -77,6 +108,8 @@ Map<DateTime, ({DateChangeRequest request, bool isAdd})> _latestRequestByDate(
 List<DateTime> upcomingDaycareDates({
   required DateTime now,
   required Set<int> daycareWeekdays,
+  ScheduleType scheduleType = ScheduleType.weekly,
+  DateTime? fortnightlyStartDate,
   required List<DateChangeRequest> requests,
   Iterable<DateTime> staffRemovedDates = const [],
   Iterable<DateTime> staffAssignedDates = const [],
@@ -104,7 +137,12 @@ List<DateTime> upcomingDaycareDates({
   final dates = <DateTime>{};
   var current = today;
   while (current.isBefore(windowEnd)) {
-    if (daycareWeekdays.contains(current.weekday)) {
+    if (isRegularAttendanceDate(
+      date: current,
+      daycareWeekdays: daycareWeekdays,
+      scheduleType: scheduleType,
+      fortnightlyStartDate: fortnightlyStartDate,
+    )) {
       dates.add(norm(current));
     }
     current = DateTime(current.year, current.month, current.day + 1);
@@ -124,13 +162,15 @@ List<DateTime> upcomingDaycareDates({
   return result;
 }
 
-/// The [bookedDates] that are extra days rather than regular ones: any day
-/// off the dog's regular weekdays, plus any day an approved request added.
+/// The [bookedDates] that are extra days rather than regular ones: any date
+/// outside the dog's recurring schedule, plus any day an approved request added.
 /// The second part keeps a moved day extra when it lands on the dog's own
 /// weekday in another week, as the server records it.
 Set<DateTime> extraDaycareDates({
   required Set<DateTime> bookedDates,
   required Set<int> daycareWeekdays,
+  ScheduleType scheduleType = ScheduleType.weekly,
+  DateTime? fortnightlyStartDate,
   required List<DateChangeRequest> requests,
 }) {
   final approvedAdds = <DateTime>{};
@@ -141,7 +181,13 @@ Set<DateTime> extraDaycareDates({
   });
   return bookedDates
       .where((d) =>
-          !daycareWeekdays.contains(d.weekday) || approvedAdds.contains(d))
+          !isRegularAttendanceDate(
+            date: d,
+            daycareWeekdays: daycareWeekdays,
+            scheduleType: scheduleType,
+            fortnightlyStartDate: fortnightlyStartDate,
+          ) ||
+          approvedAdds.contains(d))
       .toSet();
 }
 

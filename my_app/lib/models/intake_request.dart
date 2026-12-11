@@ -40,15 +40,21 @@ class IntakeDog {
   final String? registeredVet;
   final List<Weekday> daysInDaycare;
   final ScheduleType scheduleType;
+  final DateTime? fortnightlyStartDate;
+
   /// The date on the certificate; becomes the dog's last vaccination date.
   final DateTime? lastVaccinationDate;
+
   /// When the dog was last treated for fleas / wormed.
   final DateTime? lastFleaTreatmentDate;
   final DateTime? lastWormTreatmentDate;
+
   /// The owner's answers to the licence consents (`models/consents.dart`).
   final Map<String, bool> consents;
+
   /// Licence condition 7.1: grooming, socialisation and play.
   final String? enrichmentPlan;
+
   /// The certificate attached after submitting (name and size only — the
   /// file is filed against the dog when the form is approved).
   final String? certificateFilename;
@@ -65,6 +71,7 @@ class IntakeDog {
     this.registeredVet,
     this.daysInDaycare = const [],
     this.scheduleType = ScheduleType.weekly,
+    this.fortnightlyStartDate,
     this.lastVaccinationDate,
     this.lastFleaTreatmentDate,
     this.lastWormTreatmentDate,
@@ -74,7 +81,8 @@ class IntakeDog {
     this.certificateSizeBytes = 0,
   });
 
-  bool get hasCertificate => certificateFilename != null && certificateFilename!.isNotEmpty;
+  bool get hasCertificate =>
+      certificateFilename != null && certificateFilename!.isNotEmpty;
 
   factory IntakeDog.fromJson(Map<String, dynamic> json) {
     final days = <Weekday>[];
@@ -96,13 +104,16 @@ class IntakeDog {
       registeredVet: json['registered_vet'],
       daysInDaycare: days,
       scheduleType: ScheduleTypeExtension.fromApiValue(json['schedule_type']),
+      fortnightlyStartDate: parseApiDate(json['fortnightly_start_date']),
       lastVaccinationDate: parseApiDate(json['last_vaccination_date']),
       lastFleaTreatmentDate: parseApiDate(json['last_flea_treatment_date']),
       lastWormTreatmentDate: parseApiDate(json['last_worm_treatment_date']),
       consents: parseConsents(json['consents']),
       enrichmentPlan: json['enrichment_plan'],
-      certificateFilename: (json['certificate'] as Map?)?['filename']?.toString(),
-      certificateSizeBytes: ((json['certificate'] as Map?)?['size_bytes'] as num?)?.toInt() ?? 0,
+      certificateFilename:
+          (json['certificate'] as Map?)?['filename']?.toString(),
+      certificateSizeBytes:
+          ((json['certificate'] as Map?)?['size_bytes'] as num?)?.toInt() ?? 0,
     );
   }
 
@@ -117,7 +128,10 @@ class IntakeDog {
       'registered_vet': registeredVet ?? '',
       'daycare_days': daysInDaycare.map((d) => d.dayNumber).toList(),
       'schedule_type': scheduleType.apiValue,
-      if (lastVaccinationDate != null) 'last_vaccination_date': formatApiDate(lastVaccinationDate),
+      if (fortnightlyStartDate != null)
+        'fortnightly_start_date': formatApiDate(fortnightlyStartDate),
+      if (lastVaccinationDate != null)
+        'last_vaccination_date': formatApiDate(lastVaccinationDate),
       if (lastFleaTreatmentDate != null)
         'last_flea_treatment_date': formatApiDate(lastFleaTreatmentDate),
       if (lastWormTreatmentDate != null)

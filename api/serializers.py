@@ -252,7 +252,7 @@ class DogSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Dog
-        fields = ['id', 'owner', 'owner_details', 'additional_owners', 'additional_owners_details', 'name', 'profile_image', 'food_instructions', 'medical_notes', 'registered_vet', 'address', 'postcode', 'contact_number', 'emergency_contact_number', 'access_instructions', 'alternative_addresses', 'van_placement', 'general_notes', 'daycare_days', 'schedule_type', 'owner_brings_default', 'owner_collects_default', 'owner_brings_default_time', 'owner_collects_default_time', 'preferred_dropoff_time', 'sex', 'date_of_birth', 'last_vaccination_date', 'vaccination_overdue', 'certificate_status', 'certificate_needed_since', 'missing_details', 'details_awaiting_approval', 'last_flea_treatment_date', 'last_worm_treatment_date', 'consents', 'enrichment_plan', 'is_spayed', 'daily_rate', 'boarding_rate', 'vaccination_summary', 'cancelled_dates', 'assigned_dates', 'latitude', 'longitude', 'geocode_source', 'created_at']
+        fields = ['id', 'owner', 'owner_details', 'additional_owners', 'additional_owners_details', 'name', 'profile_image', 'food_instructions', 'medical_notes', 'registered_vet', 'address', 'postcode', 'contact_number', 'emergency_contact_number', 'access_instructions', 'alternative_addresses', 'van_placement', 'general_notes', 'daycare_days', 'schedule_type', 'fortnightly_start_date', 'owner_brings_default', 'owner_collects_default', 'owner_brings_default_time', 'owner_collects_default_time', 'preferred_dropoff_time', 'sex', 'date_of_birth', 'last_vaccination_date', 'vaccination_overdue', 'certificate_status', 'certificate_needed_since', 'missing_details', 'details_awaiting_approval', 'last_flea_treatment_date', 'last_worm_treatment_date', 'consents', 'enrichment_plan', 'is_spayed', 'daily_rate', 'boarding_rate', 'vaccination_summary', 'cancelled_dates', 'assigned_dates', 'latitude', 'longitude', 'geocode_source', 'created_at']
         read_only_fields = ['created_at', 'latitude', 'longitude', 'geocode_source', 'cancelled_dates', 'assigned_dates', 'alternative_addresses']
         extra_kwargs = {
             'owner': {'required': False},
@@ -369,7 +369,18 @@ class DogSerializer(serializers.ModelSerializer):
             rows = obj.daily_assignments.filter(
                 date__gte=timezone.localdate()
             ).exclude(status='REMOVED')
-        return sorted({a.date.isoformat() for a in rows})
+        from django.utils import timezone
+        from .scheduling import is_regular_day
+        today = timezone.localdate()
+        return sorted({
+            a.date.isoformat()
+            for a in rows
+            if (
+                a.date <= today
+                or a.booking != DailyDogAssignment.BOOKING_REGULAR
+                or is_regular_day(obj, a.date)
+            )
+        })
 
     #: Text columns that hold '' for "not given" and can't be null, but which
     #: the app's JSON create sends as null when left empty. Without this, a
@@ -405,6 +416,8 @@ class DogSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("daycare_days must be a list of day numbers (1-7).")
         normalised = []
         for item in value:
+            if isinstance(item, bool) or not isinstance(item, (int, str)):
+                raise serializers.ValidationError("daycare_days must contain whole day numbers 1-7.")
             try:
                 day = int(item)
             except (TypeError, ValueError):
@@ -414,6 +427,47 @@ class DogSerializer(serializers.ModelSerializer):
             if day not in normalised:
                 normalised.append(day)
         return sorted(normalised)
+
+    def validate_fortnightly_start_date(self, value):
+        if value is None:
+            return None
+        from datetime import timedelta
+        return value - timedelta(days=value.weekday())
+
+    def validate(self, attrs):
+        from datetime import timedelta
+
+        attrs = super().validate(attrs)
+        # Don't block unrelated edits to older records that predate this
+        # constraint, but any create or schedule edit must leave recurring
+        # dogs with at least one weekday.
+        schedule_changed = self.instance is None or any(
+            field in attrs for field in ('daycare_days', 'schedule_type')
+        )
+        schedule_type = attrs.get(
+            'schedule_type', getattr(self.instance, 'schedule_type', 'weekly')
+        )
+        daycare_days = attrs.get(
+            'daycare_days', getattr(self.instance, 'daycare_days', [])
+        )
+        if schedule_changed and schedule_type != 'ad_hoc' and not daycare_days:
+            raise serializers.ValidationError({
+                'daycare_days': 'Choose at least one regular daycare day.'
+            })
+        start_date = attrs.get(
+            'fortnightly_start_date',
+            getattr(self.instance, 'fortnightly_start_date', None),
+        )
+        if schedule_type == 'fortnightly' and not start_date:
+            # Older installed app builds do not send an anchor. Keep their
+            # schedule writes valid by anchoring them to this attendance week.
+            from django.utils import timezone
+            start_date = timezone.localdate()
+            start_date -= timedelta(days=start_date.weekday())
+            attrs['fortnightly_start_date'] = start_date
+        elif schedule_type != 'fortnightly':
+            attrs['fortnightly_start_date'] = None
+        return attrs
 
 class CommentSerializer(serializers.ModelSerializer):
     user_name = serializers.SerializerMethodField()
@@ -1511,7 +1565,7 @@ class IntakeDogSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'name', 'sex', 'date_of_birth', 'is_spayed',
             'food_instructions', 'medical_notes', 'registered_vet',
-            'daycare_days', 'schedule_type', 'last_vaccination_date',
+            'daycare_days', 'schedule_type', 'fortnightly_start_date', 'last_vaccination_date',
             'last_flea_treatment_date', 'last_worm_treatment_date',
             'consents', 'enrichment_plan',
             'certificate', 'created_dog',
@@ -1538,9 +1592,40 @@ class IntakeDogSerializer(serializers.ModelSerializer):
         if not isinstance(value, list):
             raise serializers.ValidationError('daycare_days must be a list of day numbers (1-7).')
         for day in value:
-            if not isinstance(day, int) or day < 1 or day > 7:
+            if isinstance(day, bool) or not isinstance(day, int) or day < 1 or day > 7:
                 raise serializers.ValidationError('daycare_days must contain day numbers between 1 and 7.')
-        return value
+        return sorted(set(value))
+
+    def validate_fortnightly_start_date(self, value):
+        if value is None:
+            return None
+        from datetime import timedelta
+        return value - timedelta(days=value.weekday())
+
+    def validate(self, attrs):
+        from datetime import timedelta
+
+        attrs = super().validate(attrs)
+        schedule_type = attrs.get('schedule_type', getattr(self.instance, 'schedule_type', 'weekly'))
+        daycare_days = attrs.get('daycare_days', getattr(self.instance, 'daycare_days', []))
+        if schedule_type != 'ad_hoc' and not daycare_days:
+            raise serializers.ValidationError({
+                'daycare_days': 'Choose at least one regular daycare day.'
+            })
+        start_date = attrs.get(
+            'fortnightly_start_date',
+            getattr(self.instance, 'fortnightly_start_date', None),
+        )
+        if schedule_type == 'fortnightly' and not start_date:
+            # Older installed app builds do not send an anchor. Use the
+            # current attendance week until they can choose one in the form.
+            from django.utils import timezone
+            start_date = timezone.localdate()
+            start_date -= timedelta(days=start_date.weekday())
+            attrs['fortnightly_start_date'] = start_date
+        elif schedule_type != 'fortnightly':
+            attrs['fortnightly_start_date'] = None
+        return attrs
 
 
 class IntakeRequestSerializer(serializers.ModelSerializer):

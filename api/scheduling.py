@@ -4,7 +4,7 @@ The staff roster, the owner calendar endpoint and capacity enforcement all
 need to answer "which dogs attend on date X?". The rules mirror
 ``DailyDogAssignmentViewSet.unassigned_dogs``:
 
-    attending = (dogs whose daycare_days include the weekday
+    attending = (dogs whose recurring schedule includes that exact date
                  + approved ADD_DAY / CHANGE-to requests for the date
                  + dogs with a non-REMOVED assignment row for the date
                  + approved boarding spanning the date)
@@ -18,8 +18,8 @@ request permanently vetoes the date. See ``effective_change_actions``.
 
 Nobody attends on a CLOSED closure day.
 
-Note: fortnightly dogs are intentionally treated like weekly dogs — the rest
-of the system (roster materialization, unassigned_dogs) does the same.
+Fortnightly schedules alternate by attendance week, anchored to the dog's
+chosen first-attendance date. Week boundaries are Mondays.
 """
 from collections import defaultdict
 from datetime import timedelta
@@ -102,19 +102,45 @@ class ScheduleIndex:
         self.adds_by_date, self.cancels_by_date = effective_change_actions(start, end)
 
         self.weekday_dogs = defaultdict(set)
-        for dog_id, days in Dog.objects.values_list('id', 'daycare_days'):
+        fortnightly_by_weekday = defaultdict(list)
+        dog_rows = Dog.objects.values_list(
+            'id', 'daycare_days', 'schedule_type', 'fortnightly_start_date',
+        )
+        for dog_id, days, schedule_type, start_date in dog_rows:
             for day_number in (days or []):
-                self.weekday_dogs[day_number].add(dog_id)
+                if schedule_type == 'weekly':
+                    self.weekday_dogs[day_number].add(dog_id)
+                elif schedule_type == 'fortnightly' and start_date:
+                    fortnightly_by_weekday[day_number].append((dog_id, start_date))
+
+        self.regular_dogs_by_date = {}
+        for day in daterange(start, end):
+            scheduled = set(self.weekday_dogs.get(day.isoweekday(), set()))
+            for dog_id, start_date in fortnightly_by_weekday.get(day.isoweekday(), []):
+                if _fortnightly_week_active(day, start_date):
+                    scheduled.add(dog_id)
+            self.regular_dogs_by_date[day] = scheduled
 
         self.active_assignments_by_date = defaultdict(set)
         self.removed_assignments_by_date = defaultdict(set)
         assignment_rows = DailyDogAssignment.objects.filter(
             date__range=(start, end),
-        ).values_list('date', 'dog_id', 'status')
-        for day, dog_id, status in assignment_rows:
+        ).values_list('date', 'dog_id', 'status', 'booking')
+        today = timezone.localdate()
+        for day, dog_id, status, booking in assignment_rows:
             if status == 'REMOVED':
                 self.removed_assignments_by_date[day].add(dog_id)
             else:
+                # Rows materialized under the old fortnightly=weekly behavior
+                # must not keep charging or showing future off-weeks. Past and
+                # today's rows remain attendance records; explicit EXTRA rows
+                # remain booked regardless of the recurring cycle.
+                if (
+                    day > today
+                    and booking == DailyDogAssignment.BOOKING_REGULAR
+                    and dog_id not in self.regular_dogs_by_date.get(day, set())
+                ):
+                    continue
                 self.active_assignments_by_date[day].add(dog_id)
 
         self.boarding_by_date = defaultdict(set)
@@ -144,12 +170,16 @@ class ScheduleIndex:
         """Dogs sleeping at the carer's on the night of ``day``."""
         return self.overnight_by_date.get(day, set())
 
+    def regular_dog_ids(self, day):
+        """Dogs whose recurring schedule includes this exact date."""
+        return self.regular_dogs_by_date.get(day, set())
+
     def attending_dog_ids(self, day):
         closure = self.closure(day)
         if closure and closure.closure_type == 'CLOSED':
             return set()
         attending = (
-            self.weekday_dogs.get(day.isoweekday(), set())
+            self.regular_dog_ids(day)
             | self.adds_by_date.get(day, set())
         ) - self.cancels_by_date.get(day, set())
         attending |= self.active_assignments_by_date.get(day, set())
@@ -780,6 +810,53 @@ def release_dropped_weekdays(dog, weekdays, *, actor=None):
     return dates
 
 
+def release_unscheduled_regular_assignments(dog, *, actor=None):
+    """Remove future regular rows outside a changed recurring schedule.
+
+    In particular, changing a fortnightly anchor can turn already materialized
+    future rows into off-weeks while leaving the dog's weekdays unchanged.
+    Explicit extra days and boarding rows keep their own booking records.
+    """
+    from .dog_changes import log_change
+    from .models import DailyDogAssignment
+
+    today = timezone.localdate()
+    candidates = list(
+        DailyDogAssignment.objects.filter(
+            dog=dog,
+            date__gt=today,
+            booking=DailyDogAssignment.BOOKING_REGULAR,
+            from_boarding=False,
+            status__in=('ASSIGNED', 'UNASSIGNED'),
+        ).order_by('date')
+    )
+    if not candidates:
+        return []
+
+    adds_by_date, _ = effective_change_actions(
+        candidates[0].date, candidates[-1].date, dog_ids=[dog.id],
+    )
+    released = [
+        row for row in candidates
+        if not is_regular_day(dog, row.date)
+        and dog.id not in adds_by_date.get(row.date, set())
+    ]
+    if not released:
+        return []
+
+    DailyDogAssignment.objects.filter(pk__in=[row.pk for row in released]).delete()
+    dates = [row.date for row in released]
+    listed = ', '.join(d.strftime('%d/%m/%Y') for d in dates)
+    log_change(
+        dog,
+        category='SCHEDULE',
+        action='DELETED',
+        actor=actor,
+        summary=f"Removed {dog.name} from off-weeks in the recurring schedule: {listed}",
+    )
+    return dates
+
+
 
 # =============================================================================
 # THE DAY'S CHANGES — what differs from a dog's routine
@@ -833,9 +910,28 @@ def is_late_change_day(day, now=None):
     return day == today + timedelta(days=1) and now >= changes_cutoff(day)
 
 
-def is_regular_day(dog, weekday):
-    """The dog normally comes on this weekday. Ad-hoc dogs have no routine."""
-    return dog.schedule_type != 'ad_hoc' and weekday in (dog.daycare_days or [])
+def _fortnightly_week_active(day, start_date):
+    """Whether ``day`` falls in the anchored week or every other week after."""
+    if start_date is None:
+        return False
+    day_week = day - timedelta(days=day.weekday())
+    start_week = start_date - timedelta(days=start_date.weekday())
+    weeks = (day_week - start_week).days // 7
+    return weeks >= 0 and weeks % 2 == 0
+
+
+def is_regular_day(dog, day):
+    """Whether the dog's routine includes a date (not merely its weekday)."""
+    weekday = day.isoweekday() if hasattr(day, 'isoweekday') else int(day)
+    if dog.schedule_type == 'ad_hoc' or weekday not in (dog.daycare_days or []):
+        return False
+    if dog.schedule_type == 'fortnightly':
+        if hasattr(day, 'isoweekday'):
+            return _fortnightly_week_active(day, dog.fortnightly_start_date)
+        # Compatibility for older callers that only know the weekday; all
+        # attendance projections pass a date and therefore use the anchor.
+        return dog.fortnightly_start_date is not None
+    return True
 
 
 def _staff_label(user):
@@ -849,14 +945,13 @@ def day_changes(day):
 
     One entry per (dog, kind):
 
-    * ``EXTRA`` — the dog is in, but the weekday isn't one of its regular
-      days (an approved extra day, the new date of a move, a dog staff put on
-      by hand, any ad-hoc dog's day).
-    * ``CANCELLED`` — a regular day the dog isn't coming (an approved
-      cancellation, the old date of a move, staff removed it). Only for
-      weekly dogs: fortnightly dogs are still projected as coming every week
-      (see the module docstring), so their off week would flag every time
-      and teach staff to ignore the list.
+    * ``EXTRA`` — the dog is in, but the date isn't in its recurring
+      schedule (an approved extra day, the new date of a move, a dog staff put
+      on by hand, any ad-hoc dog's day).
+    * ``CANCELLED`` — a regular attendance day the dog isn't coming (an
+      approved cancellation, the old date of a move, or staff removed it).
+      Fortnightly schedules use their anchored attendance weeks, so off-weeks
+      are not treated as cancellations.
     * ``TRANSPORT`` — a per-day override says the owner brings or collects
       when they normally don't, or the other way round, or the dog is
       collected from / taken home to one of its alternative addresses
@@ -908,7 +1003,7 @@ def day_changes(day):
 
     found = []  # (dog, kind, detail, source)
     for dog_id, dog in dogs.items():
-        regular = is_regular_day(dog, weekday)
+        regular = is_regular_day(dog, day)
         row = rows.get(dog_id)
         is_boarding = dog_id in boarding
         attending = (
@@ -925,7 +1020,7 @@ def day_changes(day):
                 found.append((dog, CHANGE_BOARDING, 'Boarding — not on the usual run', 'boarding'))
         elif attending and not regular:
             found.append((dog, CHANGE_EXTRA, 'Extra day', 'request' if dog_id in adds else 'log'))
-        elif not attending and regular and dog.schedule_type == 'weekly':
+        elif not attending and regular:
             if dog_id in removed:
                 found.append((dog, CHANGE_CANCELLED, 'Taken off today by staff', 'log'))
             else:
@@ -1005,7 +1100,7 @@ def day_changes(day):
             row.staff_member
             if row is not None and row.status not in ('REMOVED', 'UNASSIGNED') else None
         )
-        usual_staff = usual.get(dog.id) if is_regular_day(dog, weekday) else None
+        usual_staff = usual.get(dog.id) if is_regular_day(dog, day) else None
         changes.append({
             'dog_id': dog.id,
             'dog_name': dog.name,

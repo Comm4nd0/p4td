@@ -183,11 +183,17 @@ class ApiDataService implements DataService {
     http_parser.MediaType? contentType,
   }) async {
     if (filePath != null) {
-      MediaLimits.check(bytes: await File(filePath).length(), isVideo: isVideo, fileName: fileName);
-      return http.MultipartFile.fromPath(field, filePath, filename: fileName, contentType: contentType);
+      MediaLimits.check(
+          bytes: await File(filePath).length(),
+          isVideo: isVideo,
+          fileName: fileName);
+      return http.MultipartFile.fromPath(field, filePath,
+          filename: fileName, contentType: contentType);
     }
-    MediaLimits.check(bytes: bytes.length, isVideo: isVideo, fileName: fileName);
-    return http.chunkedMultipartFile(field, bytes, filename: fileName, contentType: contentType);
+    MediaLimits.check(
+        bytes: bytes.length, isVideo: isVideo, fileName: fileName);
+    return http.chunkedMultipartFile(field, bytes,
+        filename: fileName, contentType: contentType);
   }
 
   /// Whether [e] means the server could not be reached at all — the only case
@@ -209,7 +215,8 @@ class ApiDataService implements DataService {
     }
     final data = json.decode(response.body);
     final count = data is Map ? data['count'] : null;
-    if (count is! num) throw Exception('Failed to load $what: unexpected reply');
+    if (count is! num)
+      throw Exception('Failed to load $what: unexpected reply');
     return count.toInt();
   }
 
@@ -234,7 +241,8 @@ class ApiDataService implements DataService {
       'page_size': '200',
     });
 
-    var response = await http.get(firstUrl, headers: headers, timeout: _readTimeout);
+    var response =
+        await http.get(firstUrl, headers: headers, timeout: _readTimeout);
     if (response.statusCode != 200) {
       throw Exception('Failed to load list: ${response.statusCode}');
     }
@@ -252,7 +260,8 @@ class ApiDataService implements DataService {
     aggregated.addAll(page['results'] as List<dynamic>);
     var next = page['next'];
     while (next != null) {
-      response = await http.get(Uri.parse(next as String), headers: headers, timeout: _readTimeout);
+      response = await http.get(Uri.parse(next as String),
+          headers: headers, timeout: _readTimeout);
       if (response.statusCode != 200) {
         throw Exception('Failed to load list page: ${response.statusCode}');
       }
@@ -269,14 +278,16 @@ class ApiDataService implements DataService {
       .map((json) => Dog.fromJson(Map<String, dynamic>.from(json as Map)))
       .toList();
 
-  Dog _parseDog(dynamic json) => Dog.fromJson(Map<String, dynamic>.from(json as Map));
+  Dog _parseDog(dynamic json) =>
+      Dog.fromJson(Map<String, dynamic>.from(json as Map));
 
   @override
   Future<List<Dog>> getDogs() async {
     final cache = CacheService();
     final session = cache.session;
     try {
-      final data = await _fetchAllPages(Uri.parse('${AuthService.baseUrl}/api/dogs/'));
+      final data =
+          await _fetchAllPages(Uri.parse('${AuthService.baseUrl}/api/dogs/'));
       final dogs = _parseDogsList(data);
       // Cache the raw JSON for offline use — once it has parsed, and only if
       // the account that asked is still the one signed in.
@@ -338,8 +349,7 @@ class ApiDataService implements DataService {
   CachedEntry<Dog>? cachedDogById(String dogId) {
     final entry = CacheService().getCachedDogsEntry();
     if (entry == null) return null;
-    final match =
-        entry.data.where((j) => j['id'].toString() == dogId).toList();
+    final match = entry.data.where((j) => j['id'].toString() == dogId).toList();
     if (match.isEmpty) return null;
     return (data: _parseDogsList(match).first, cachedAt: entry.cachedAt);
   }
@@ -359,7 +369,8 @@ class ApiDataService implements DataService {
   /// it matches the account we currently believe is active — otherwise a failed
   /// profile fetch during "add another account" would show the new session the
   /// previous customer's dogs, addresses and medical notes.
-  Future<bool> _cachedProfileIsForActiveAccount(Map<String, dynamic> cached) async {
+  Future<bool> _cachedProfileIsForActiveAccount(
+      Map<String, dynamic> cached) async {
     final activeId = await AuthService().getActiveAccountId();
     // No recorded active account (fresh install, or an app version that predates
     // the account switcher) — there is no other user it could belong to.
@@ -377,12 +388,15 @@ class ApiDataService implements DataService {
     var allowCacheFallback = true;
     try {
       final headers = await _getHeaders();
-      final response = await http.get(Uri.parse('${AuthService.baseUrl}/api/profile/'),
-          headers: headers, timeout: _readTimeout);
+      final response = await http.get(
+          Uri.parse('${AuthService.baseUrl}/api/profile/'),
+          headers: headers,
+          timeout: _readTimeout);
 
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
-        await cache.cacheProfile(Map<String, dynamic>.from(data), session: session);
+        await cache.cacheProfile(Map<String, dynamic>.from(data),
+            session: session);
         return UserProfile.fromJson(data);
       }
       if (response.statusCode == 401 || response.statusCode == 403) {
@@ -441,7 +455,8 @@ class ApiDataService implements DataService {
   }
 
   @override
-  Future<UserProfile> uploadProfilePhoto(Uint8List imageBytes, String imageName) async {
+  Future<UserProfile> uploadProfilePhoto(
+      Uint8List imageBytes, String imageName) async {
     final response = await _multipart(
       'POST',
       Uri.parse('${AuthService.baseUrl}/api/profile/'),
@@ -450,7 +465,8 @@ class ApiDataService implements DataService {
           'profile_photo',
           imageBytes,
           filename: imageName,
-          contentType: http_parser.MediaType('image', imageName.endsWith('.png') ? 'png' : 'jpeg'),
+          contentType: http_parser.MediaType(
+              'image', imageName.endsWith('.png') ? 'png' : 'jpeg'),
         ));
       },
     );
@@ -479,7 +495,8 @@ class ApiDataService implements DataService {
 
   @override
   Future<OwnerProfile> getOwnerProfile(int userId) async {
-    final response = await _get(Uri.parse('${AuthService.baseUrl}/api/profile/get_owner/?user_id=$userId'));
+    final response = await _get(Uri.parse(
+        '${AuthService.baseUrl}/api/profile/get_owner/?user_id=$userId'));
 
     if (response.statusCode == 200) {
       return OwnerProfile.fromJson(json.decode(response.body));
@@ -489,14 +506,16 @@ class ApiDataService implements DataService {
   }
 
   @override
-  Future<OwnerProfile> updateOwnerProfile(int userId, {String? address, String? phoneNumber}) async {
+  Future<OwnerProfile> updateOwnerProfile(int userId,
+      {String? address, String? phoneNumber}) async {
     final headers = await _getHeaders();
     final body = <String, dynamic>{};
     if (address != null) body['address'] = address;
     if (phoneNumber != null) body['phone_number'] = phoneNumber;
 
     final response = await http.post(
-      Uri.parse('${AuthService.baseUrl}/api/profile/update_owner/?user_id=$userId'),
+      Uri.parse(
+          '${AuthService.baseUrl}/api/profile/update_owner/?user_id=$userId'),
       headers: headers,
       body: json.encode(body),
     );
@@ -518,7 +537,44 @@ class ApiDataService implements DataService {
   }
 
   @override
-  Future<Dog> updateDog(Dog dog, {String? name, String? foodInstructions, String? medicalNotes, String? registeredVet, String? contactNumber, String? emergencyContactNumber, String? address, String? postcode, String? accessInstructions, String? vanPlacement, String? generalNotes, Uint8List? imageBytes, String? imageName, bool deletePhoto = false, List<Weekday>? daysInDaycare, DropoffTime? preferredDropoffTime, ScheduleType? scheduleType, bool? ownerBringsDefault, bool? ownerCollectsDefault, TimeOfDay? ownerBringsDefaultTime, TimeOfDay? ownerCollectsDefaultTime, DogSex? sex, DateTime? dateOfBirth, bool? isSpayed, bool clearDateOfBirth = false, DateTime? lastVaccinationDate, bool clearLastVaccinationDate = false, DateTime? lastFleaTreatmentDate, bool clearLastFleaTreatmentDate = false, DateTime? lastWormTreatmentDate, bool clearLastWormTreatmentDate = false, Map<String, bool>? consents, String? enrichmentPlan, double? dailyRate, bool clearDailyRate = false, bool clearPreferredDropoffTime = false}) async {
+  Future<Dog> updateDog(Dog dog,
+      {String? name,
+      String? foodInstructions,
+      String? medicalNotes,
+      String? registeredVet,
+      String? contactNumber,
+      String? emergencyContactNumber,
+      String? address,
+      String? postcode,
+      String? accessInstructions,
+      String? vanPlacement,
+      String? generalNotes,
+      Uint8List? imageBytes,
+      String? imageName,
+      bool deletePhoto = false,
+      List<Weekday>? daysInDaycare,
+      DropoffTime? preferredDropoffTime,
+      ScheduleType? scheduleType,
+      DateTime? fortnightlyStartDate,
+      bool? ownerBringsDefault,
+      bool? ownerCollectsDefault,
+      TimeOfDay? ownerBringsDefaultTime,
+      TimeOfDay? ownerCollectsDefaultTime,
+      DogSex? sex,
+      DateTime? dateOfBirth,
+      bool? isSpayed,
+      bool clearDateOfBirth = false,
+      DateTime? lastVaccinationDate,
+      bool clearLastVaccinationDate = false,
+      DateTime? lastFleaTreatmentDate,
+      bool clearLastFleaTreatmentDate = false,
+      DateTime? lastWormTreatmentDate,
+      bool clearLastWormTreatmentDate = false,
+      Map<String, bool>? consents,
+      String? enrichmentPlan,
+      double? dailyRate,
+      bool clearDailyRate = false,
+      bool clearPreferredDropoffTime = false}) async {
     final changes = _dogChanges(
       dog,
       name: name,
@@ -536,6 +592,7 @@ class ApiDataService implements DataService {
       preferredDropoffTime: preferredDropoffTime,
       clearPreferredDropoffTime: clearPreferredDropoffTime,
       scheduleType: scheduleType,
+      fortnightlyStartDate: fortnightlyStartDate,
       ownerBringsDefault: ownerBringsDefault,
       ownerCollectsDefault: ownerCollectsDefault,
       ownerBringsDefaultTime: ownerBringsDefaultTime,
@@ -561,16 +618,19 @@ class ApiDataService implements DataService {
     if (imageBytes != null || deletePhoto) {
       // Photo changes need a multipart body; the changed fields ride along.
       response = await _multipart('PATCH', url, (request) {
-        changes.forEach((key, value) => request.fields[key] = _multipartValue(value));
+        changes.forEach(
+            (key, value) => request.fields[key] = _multipartValue(value));
         if (deletePhoto) {
-          request.fields['profile_image'] = ''; // Empty string to clear the image
+          request.fields['profile_image'] =
+              ''; // Empty string to clear the image
         } else if (imageBytes != null) {
           final filename = imageName ?? 'dog_photo.jpg';
           request.files.add(http.chunkedMultipartFile(
             'profile_image',
             imageBytes,
             filename: filename,
-            contentType: http_parser.MediaType('image', filename.endsWith('.png') ? 'png' : 'jpeg'),
+            contentType: http_parser.MediaType(
+                'image', filename.endsWith('.png') ? 'png' : 'jpeg'),
           ));
         }
       });
@@ -579,7 +639,8 @@ class ApiDataService implements DataService {
       // nothing): the reply is the dog as it stands now, which is what the
       // caller shows next.
       final headers = await _getHeaders();
-      response = await http.patch(url, headers: headers, body: json.encode(changes));
+      response =
+          await http.patch(url, headers: headers, body: json.encode(changes));
     }
 
     // 202 means the changes were submitted for staff approval
@@ -634,6 +695,7 @@ class ApiDataService implements DataService {
     DropoffTime? preferredDropoffTime,
     bool clearPreferredDropoffTime = false,
     ScheduleType? scheduleType,
+    DateTime? fortnightlyStartDate,
     bool? ownerBringsDefault,
     bool? ownerCollectsDefault,
     TimeOfDay? ownerBringsDefaultTime,
@@ -663,7 +725,8 @@ class ApiDataService implements DataService {
     text('medical_notes', medicalNotes, dog.medicalNotes);
     text('registered_vet', registeredVet, dog.registeredVet);
     text('contact_number', contactNumber, dog.contactNumber);
-    text('emergency_contact_number', emergencyContactNumber, dog.emergencyContactNumber);
+    text('emergency_contact_number', emergencyContactNumber,
+        dog.emergencyContactNumber);
     text('address', address, dog.address);
     text('postcode', postcode, dog.postcode);
     text('access_instructions', accessInstructions, dog.accessInstructions);
@@ -680,31 +743,45 @@ class ApiDataService implements DataService {
     if (scheduleType != null && scheduleType != dog.scheduleType) {
       changes['schedule_type'] = scheduleType.apiValue;
     }
-    if (preferredDropoffTime != null && preferredDropoffTime != dog.preferredDropoffTime) {
+    if (fortnightlyStartDate != null &&
+        formatApiDate(fortnightlyStartDate) !=
+            formatApiDate(dog.fortnightlyStartDate)) {
+      changes['fortnightly_start_date'] = formatApiDate(fortnightlyStartDate);
+    }
+    if (preferredDropoffTime != null &&
+        preferredDropoffTime != dog.preferredDropoffTime) {
       changes['preferred_dropoff_time'] = preferredDropoffTime.apiValue;
     } else if (clearPreferredDropoffTime) {
       changes['preferred_dropoff_time'] = '';
     }
-    if (ownerBringsDefault != null && ownerBringsDefault != dog.ownerBringsDefault) {
+    if (ownerBringsDefault != null &&
+        ownerBringsDefault != dog.ownerBringsDefault) {
       changes['owner_brings_default'] = ownerBringsDefault;
     }
-    if (ownerCollectsDefault != null && ownerCollectsDefault != dog.ownerCollectsDefault) {
+    if (ownerCollectsDefault != null &&
+        ownerCollectsDefault != dog.ownerCollectsDefault) {
       changes['owner_collects_default'] = ownerCollectsDefault;
     }
-    if (ownerBringsDefaultTime != null && ownerBringsDefaultTime != dog.ownerBringsDefaultTime) {
-      changes['owner_brings_default_time'] = formatApiTime(ownerBringsDefaultTime);
+    if (ownerBringsDefaultTime != null &&
+        ownerBringsDefaultTime != dog.ownerBringsDefaultTime) {
+      changes['owner_brings_default_time'] =
+          formatApiTime(ownerBringsDefaultTime);
     }
-    if (ownerCollectsDefaultTime != null && ownerCollectsDefaultTime != dog.ownerCollectsDefaultTime) {
-      changes['owner_collects_default_time'] = formatApiTime(ownerCollectsDefaultTime);
+    if (ownerCollectsDefaultTime != null &&
+        ownerCollectsDefaultTime != dog.ownerCollectsDefaultTime) {
+      changes['owner_collects_default_time'] =
+          formatApiTime(ownerCollectsDefaultTime);
     }
     if (sex != null && sex != dog.sex) changes['sex'] = dogSexToApi(sex);
-    if (dateOfBirth != null && formatApiDate(dateOfBirth) != formatApiDate(dog.dateOfBirth)) {
+    if (dateOfBirth != null &&
+        formatApiDate(dateOfBirth) != formatApiDate(dog.dateOfBirth)) {
       changes['date_of_birth'] = formatApiDate(dateOfBirth);
     } else if (clearDateOfBirth) {
       changes['date_of_birth'] = null;
     }
     if (lastVaccinationDate != null &&
-        formatApiDate(lastVaccinationDate) != formatApiDate(dog.lastVaccinationDate)) {
+        formatApiDate(lastVaccinationDate) !=
+            formatApiDate(dog.lastVaccinationDate)) {
       changes['last_vaccination_date'] = formatApiDate(lastVaccinationDate);
     } else if (clearLastVaccinationDate) {
       changes['last_vaccination_date'] = null;
@@ -717,15 +794,18 @@ class ApiDataService implements DataService {
       }
     }
 
-    date('last_flea_treatment_date', lastFleaTreatmentDate, dog.lastFleaTreatmentDate,
-        clearLastFleaTreatmentDate);
-    date('last_worm_treatment_date', lastWormTreatmentDate, dog.lastWormTreatmentDate,
-        clearLastWormTreatmentDate);
+    date('last_flea_treatment_date', lastFleaTreatmentDate,
+        dog.lastFleaTreatmentDate, clearLastFleaTreatmentDate);
+    date('last_worm_treatment_date', lastWormTreatmentDate,
+        dog.lastWormTreatmentDate, clearLastWormTreatmentDate);
     // The whole set of answers goes when any one changed.
-    if (consents != null && !mapEquals(consents, dog.consents)) changes['consents'] = consents;
+    if (consents != null && !mapEquals(consents, dog.consents))
+      changes['consents'] = consents;
     text('enrichment_plan', enrichmentPlan, dog.enrichmentPlan);
-    if (isSpayed != null && isSpayed != dog.isSpayed) changes['is_spayed'] = isSpayed;
-    if (dailyRate != null && dailyRate.toStringAsFixed(2) != dog.dailyRate?.toStringAsFixed(2)) {
+    if (isSpayed != null && isSpayed != dog.isSpayed)
+      changes['is_spayed'] = isSpayed;
+    if (dailyRate != null &&
+        dailyRate.toStringAsFixed(2) != dog.dailyRate?.toStringAsFixed(2)) {
       changes['daily_rate'] = dailyRate.toStringAsFixed(2);
     } else if (clearDailyRate) {
       changes['daily_rate'] = null;
@@ -735,7 +815,8 @@ class ApiDataService implements DataService {
 
   @override
   Future<List<Photo>> getPhotos(String dogId) async {
-    final response = await _get(Uri.parse('${AuthService.baseUrl}/api/photos/by_dog/?dog_id=$dogId'));
+    final response = await _get(
+        Uri.parse('${AuthService.baseUrl}/api/photos/by_dog/?dog_id=$dogId'));
 
     if (response.statusCode == 200) {
       final List<dynamic> data = json.decode(response.body);
@@ -746,7 +827,9 @@ class ApiDataService implements DataService {
   }
 
   @override
-  Future<Photo> uploadPhoto(String dogId, Uint8List imageBytes, String imageName, DateTime takenAt, {String? filePath}) async {
+  Future<Photo> uploadPhoto(
+      String dogId, Uint8List imageBytes, String imageName, DateTime takenAt,
+      {String? filePath}) async {
     final isVideo = _isVideoFileName(imageName);
 
     final response = await _multipart(
@@ -808,14 +891,45 @@ class ApiDataService implements DataService {
   }
 
   @override
-  Future<Dog> createDog({required String name, String? foodInstructions, String? medicalNotes, String? registeredVet, String? contactNumber, String? emergencyContactNumber, String? address, String? postcode, String? accessInstructions, String? vanPlacement, String? generalNotes, Uint8List? imageBytes, String? imageName, List<Weekday>? daysInDaycare, String? ownerId, DropoffTime? preferredDropoffTime, ScheduleType? scheduleType, bool? ownerBringsDefault, bool? ownerCollectsDefault, TimeOfDay? ownerBringsDefaultTime, TimeOfDay? ownerCollectsDefaultTime, DogSex? sex, DateTime? dateOfBirth, bool? isSpayed, DateTime? lastVaccinationDate, DateTime? lastFleaTreatmentDate, DateTime? lastWormTreatmentDate, Map<String, bool>? consents, String? enrichmentPlan}) async {
+  Future<Dog> createDog(
+      {required String name,
+      String? foodInstructions,
+      String? medicalNotes,
+      String? registeredVet,
+      String? contactNumber,
+      String? emergencyContactNumber,
+      String? address,
+      String? postcode,
+      String? accessInstructions,
+      String? vanPlacement,
+      String? generalNotes,
+      Uint8List? imageBytes,
+      String? imageName,
+      List<Weekday>? daysInDaycare,
+      String? ownerId,
+      DropoffTime? preferredDropoffTime,
+      ScheduleType? scheduleType,
+      DateTime? fortnightlyStartDate,
+      bool? ownerBringsDefault,
+      bool? ownerCollectsDefault,
+      TimeOfDay? ownerBringsDefaultTime,
+      TimeOfDay? ownerCollectsDefaultTime,
+      DogSex? sex,
+      DateTime? dateOfBirth,
+      bool? isSpayed,
+      DateTime? lastVaccinationDate,
+      DateTime? lastFleaTreatmentDate,
+      DateTime? lastWormTreatmentDate,
+      Map<String, bool>? consents,
+      String? enrichmentPlan}) async {
     final fields = <String, dynamic>{
       'name': name,
       if (foodInstructions != null) 'food_instructions': foodInstructions,
       if (medicalNotes != null) 'medical_notes': medicalNotes,
       if (registeredVet != null) 'registered_vet': registeredVet,
       if (contactNumber != null) 'contact_number': contactNumber,
-      if (emergencyContactNumber != null) 'emergency_contact_number': emergencyContactNumber,
+      if (emergencyContactNumber != null)
+        'emergency_contact_number': emergencyContactNumber,
       if (address != null) 'address': address,
       if (postcode != null) 'postcode': postcode,
       if (accessInstructions != null) 'access_instructions': accessInstructions,
@@ -824,15 +938,23 @@ class ApiDataService implements DataService {
       if (daysInDaycare != null && daysInDaycare.isNotEmpty)
         'daycare_days': daysInDaycare.map((d) => d.dayNumber).toList(),
       if (ownerId != null) 'owner': int.tryParse(ownerId) ?? ownerId,
-      if (preferredDropoffTime != null) 'preferred_dropoff_time': preferredDropoffTime.apiValue,
+      if (preferredDropoffTime != null)
+        'preferred_dropoff_time': preferredDropoffTime.apiValue,
       if (scheduleType != null) 'schedule_type': scheduleType.apiValue,
-      if (ownerBringsDefault != null) 'owner_brings_default': ownerBringsDefault,
-      if (ownerCollectsDefault != null) 'owner_collects_default': ownerCollectsDefault,
-      if (ownerBringsDefaultTime != null) 'owner_brings_default_time': formatApiTime(ownerBringsDefaultTime),
-      if (ownerCollectsDefaultTime != null) 'owner_collects_default_time': formatApiTime(ownerCollectsDefaultTime),
+      if (fortnightlyStartDate != null)
+        'fortnightly_start_date': formatApiDate(fortnightlyStartDate),
+      if (ownerBringsDefault != null)
+        'owner_brings_default': ownerBringsDefault,
+      if (ownerCollectsDefault != null)
+        'owner_collects_default': ownerCollectsDefault,
+      if (ownerBringsDefaultTime != null)
+        'owner_brings_default_time': formatApiTime(ownerBringsDefaultTime),
+      if (ownerCollectsDefaultTime != null)
+        'owner_collects_default_time': formatApiTime(ownerCollectsDefaultTime),
       if (sex != null) 'sex': dogSexToApi(sex),
       if (dateOfBirth != null) 'date_of_birth': formatApiDate(dateOfBirth),
-      if (lastVaccinationDate != null) 'last_vaccination_date': formatApiDate(lastVaccinationDate),
+      if (lastVaccinationDate != null)
+        'last_vaccination_date': formatApiDate(lastVaccinationDate),
       if (lastFleaTreatmentDate != null)
         'last_flea_treatment_date': formatApiDate(lastFleaTreatmentDate),
       if (lastWormTreatmentDate != null)
@@ -848,18 +970,21 @@ class ApiDataService implements DataService {
       // A photo needs a multipart body; bytes rather than a path so it works
       // on every platform.
       response = await _multipart('POST', url, (request) {
-        fields.forEach((key, value) => request.fields[key] = _multipartValue(value));
+        fields.forEach(
+            (key, value) => request.fields[key] = _multipartValue(value));
         final filename = imageName ?? 'dog_photo.jpg';
         request.files.add(http.chunkedMultipartFile(
           'profile_image',
           imageBytes,
           filename: filename,
-          contentType: http_parser.MediaType('image', filename.endsWith('.png') ? 'png' : 'jpeg'),
+          contentType: http_parser.MediaType(
+              'image', filename.endsWith('.png') ? 'png' : 'jpeg'),
         ));
       });
     } else {
       final headers = await _getHeaders();
-      response = await http.post(url, headers: headers, body: json.encode(fields));
+      response =
+          await http.post(url, headers: headers, body: json.encode(fields));
     }
 
     if (response.statusCode != 201) {
@@ -870,7 +995,8 @@ class ApiDataService implements DataService {
 
   @override
   Future<List<PostcodeAddress>> lookupPostcode(String postcode) async {
-    final response = await _get(Uri.parse('${AuthService.baseUrl}/api/postcode/lookup/?postcode=${Uri.encodeQueryComponent(postcode)}'));
+    final response = await _get(Uri.parse(
+        '${AuthService.baseUrl}/api/postcode/lookup/?postcode=${Uri.encodeQueryComponent(postcode)}'));
     if (response.statusCode == 200) {
       final data = json.decode(response.body) as Map<String, dynamic>;
       final list = (data['addresses'] as List<dynamic>? ?? const []);
@@ -882,14 +1008,16 @@ class ApiDataService implements DataService {
     String message = 'Address lookup failed (${response.statusCode}).';
     try {
       final err = json.decode(response.body);
-      if (err is Map && err['detail'] != null) message = err['detail'].toString();
+      if (err is Map && err['detail'] != null)
+        message = err['detail'].toString();
     } catch (_) {}
     throw Exception(message);
   }
 
   @override
   Future<DogHealthFlags> getDogHealthFlags() async {
-    final response = await _get(Uri.parse('${AuthService.baseUrl}/api/dogs/health_flags/'));
+    final response =
+        await _get(Uri.parse('${AuthService.baseUrl}/api/dogs/health_flags/'));
     if (response.statusCode != 200) {
       throw Exception('Failed to load dog health flags: ${response.body}');
     }
@@ -901,15 +1029,20 @@ class ApiDataService implements DataService {
                 id: d['id'].toString(),
                 name: d['name']?.toString() ?? '',
                 imageUrl: d['profile_image']?.toString(),
-                lastVaccinationDate: parseApiDate(d['last_vaccination_date'] as String?),
+                lastVaccinationDate:
+                    parseApiDate(d['last_vaccination_date'] as String?),
                 certificateStatus: d['certificate_status']?.toString(),
-                certificateNeededSince: parseApiDate(d['certificate_needed_since'] as String?),
-                certificateReminderLastSent:
-                    parseApiDate(d['certificate_reminder_last_sent'] as String?),
+                certificateNeededSince:
+                    parseApiDate(d['certificate_needed_since'] as String?),
+                certificateReminderLastSent: parseApiDate(
+                    d['certificate_reminder_last_sent'] as String?),
                 missingDetails: [
-                  for (final f in (d['missing_details'] as List<dynamic>? ?? const [])) f.toString(),
+                  for (final f
+                      in (d['missing_details'] as List<dynamic>? ?? const []))
+                    f.toString(),
                 ],
-                detailsReminderLastSent: parseApiDate(d['details_reminder_last_sent'] as String?),
+                detailsReminderLastSent:
+                    parseApiDate(d['details_reminder_last_sent'] as String?),
                 canRemind: d['can_remind'] == true,
               ))
           .toList();
@@ -923,7 +1056,10 @@ class ApiDataService implements DataService {
       // `total` includes details_missing; `count` is what older servers send.
       count: (data['total'] as num?)?.toInt() ??
           (data['count'] as num?)?.toInt() ??
-          (unspayed.length + overdue.length + certificates.length + details.length),
+          (unspayed.length +
+              overdue.length +
+              certificates.length +
+              details.length),
       unspayedMales: unspayed,
       vaccinationsOverdue: overdue,
       certificatesMissing: certificates,
@@ -954,7 +1090,10 @@ class ApiDataService implements DataService {
   }
 
   @override
-  Future<Dog> assignDogToUser(String dogId, {int? owner, List<int>? additionalOwners, bool removeOwner = false}) async {
+  Future<Dog> assignDogToUser(String dogId,
+      {int? owner,
+      List<int>? additionalOwners,
+      bool removeOwner = false}) async {
     final headers = await _getHeaders();
     final body = <String, dynamic>{};
     // Send an explicit null to clear the primary owner; otherwise only include
@@ -1005,7 +1144,8 @@ class ApiDataService implements DataService {
         'dog': int.parse(dogId),
         'request_type': newDate == null ? 'CANCEL' : 'CHANGE',
         'original_date': originalDate.toIso8601String().split('T')[0],
-        if (newDate != null) 'new_date': newDate.toIso8601String().split('T')[0],
+        if (newDate != null)
+          'new_date': newDate.toIso8601String().split('T')[0],
         'is_charged': isCharged,
       }),
     );
@@ -1058,34 +1198,44 @@ class ApiDataService implements DataService {
   }
 
   @override
-  Future<({List<DateTime> attended, List<DateTime> removed})> getDogPastAttendance(String dogId, {DateTime? from}) async {
+  Future<({List<DateTime> attended, List<DateTime> removed})>
+      getDogPastAttendance(String dogId, {DateTime? from}) async {
     final headers = await _getHeaders();
-    var uri = Uri.parse('${AuthService.baseUrl}/api/dogs/$dogId/past-attendance/');
+    var uri =
+        Uri.parse('${AuthService.baseUrl}/api/dogs/$dogId/past-attendance/');
     if (from != null) {
-      uri = uri.replace(queryParameters: {'from': from.toIso8601String().split('T').first});
+      uri = uri.replace(
+          queryParameters: {'from': from.toIso8601String().split('T').first});
     }
-    final response = await http.get(uri, headers: headers, timeout: _readTimeout);
+    final response =
+        await http.get(uri, headers: headers, timeout: _readTimeout);
     if (response.statusCode != 200) {
       throw Exception('Failed to load past attendance: ${response.statusCode}');
     }
     final data = json.decode(response.body);
     return (
-      attended: (data['dates'] as List).map((d) => DateTime.parse(d as String)).toList(),
+      attended: (data['dates'] as List)
+          .map((d) => DateTime.parse(d as String))
+          .toList(),
       removed: parseApiDateList(data['removed']),
     );
   }
 
   @override
-  Future<Map<DateTime, InvoiceCoverage>> getDogInvoiceCoverage(String dogId) async {
-    final response = await _get(Uri.parse('${AuthService.baseUrl}/api/dogs/$dogId/invoice-coverage/'));
+  Future<Map<DateTime, InvoiceCoverage>> getDogInvoiceCoverage(
+      String dogId) async {
+    final response = await _get(
+        Uri.parse('${AuthService.baseUrl}/api/dogs/$dogId/invoice-coverage/'));
     if (response.statusCode != 200) {
-      throw Exception('Failed to load invoice coverage: ${response.statusCode}');
+      throw Exception(
+          'Failed to load invoice coverage: ${response.statusCode}');
     }
     final data = json.decode(response.body) as Map<String, dynamic>;
     final dates = (data['dates'] as Map<String, dynamic>?) ?? const {};
     return {
       for (final entry in dates.entries)
-        DateTime.parse(entry.key): InvoiceCoverage.fromJson(Map<String, dynamic>.from(entry.value as Map)),
+        DateTime.parse(entry.key): InvoiceCoverage.fromJson(
+            Map<String, dynamic>.from(entry.value as Map)),
     };
   }
 
@@ -1094,7 +1244,8 @@ class ApiDataService implements DataService {
     final data = await _fetchAllPages(
       Uri.parse('${AuthService.baseUrl}/api/date-change-requests/'),
     );
-    var requests = data.map((json) => DateChangeRequest.fromJson(json)).toList();
+    var requests =
+        data.map((json) => DateChangeRequest.fromJson(json)).toList();
 
     // Filter by dogId if specified
     if (dogId != null) {
@@ -1105,10 +1256,12 @@ class ApiDataService implements DataService {
   }
 
   @override
-  Future<void> updateDateChangeRequestStatus(String requestId, String status) async {
+  Future<void> updateDateChangeRequestStatus(
+      String requestId, String status) async {
     final headers = await _getHeaders();
     final response = await http.post(
-      Uri.parse('${AuthService.baseUrl}/api/date-change-requests/$requestId/change_status/'),
+      Uri.parse(
+          '${AuthService.baseUrl}/api/date-change-requests/$requestId/change_status/'),
       headers: headers,
       body: json.encode({'status': status}),
     );
@@ -1130,7 +1283,8 @@ class ApiDataService implements DataService {
   @override
   @override
   Future<gm.GroupMedia> getFeedItem(String mediaId) async {
-    final response = await _get(Uri.parse('${AuthService.baseUrl}/api/feed/$mediaId/'));
+    final response =
+        await _get(Uri.parse('${AuthService.baseUrl}/api/feed/$mediaId/'));
     if (response.statusCode == 200) {
       return gm.GroupMedia.fromJson(json.decode(response.body));
     }
@@ -1158,7 +1312,8 @@ class ApiDataService implements DataService {
       if (dogId != null) params['dog_id'] = dogId;
       final url = Uri.parse('${AuthService.baseUrl}/api/feed/')
           .replace(queryParameters: params);
-      final response = await http.get(url, headers: headers, timeout: _readTimeout);
+      final response =
+          await http.get(url, headers: headers, timeout: _readTimeout);
 
       if (response.statusCode == 200) {
         // Decode + parse off the UI isolate to keep feed loads/refreshes smooth.
@@ -1206,7 +1361,8 @@ class ApiDataService implements DataService {
         }
         if (taggedDogIds != null && taggedDogIds.isNotEmpty) {
           for (final dogId in taggedDogIds) {
-            request.files.add(http.MultipartFile.fromString('tagged_dog_ids', dogId));
+            request.files
+                .add(http.MultipartFile.fromString('tagged_dog_ids', dogId));
           }
         }
 
@@ -1218,7 +1374,8 @@ class ApiDataService implements DataService {
           filePath: filePath,
           contentType: isVideo
               ? http_parser.MediaType('video', 'mp4')
-              : http_parser.MediaType('image', fileName.endsWith('.png') ? 'png' : 'jpeg'),
+              : http_parser.MediaType(
+                  'image', fileName.endsWith('.png') ? 'png' : 'jpeg'),
         ));
 
         if (thumbnailBytes != null) {
@@ -1313,11 +1470,13 @@ class ApiDataService implements DataService {
   }
 
   @override
-  Future<gm.GroupMedia> updateGroupMedia(String mediaId, {String? caption, List<String>? taggedDogIds}) async {
+  Future<gm.GroupMedia> updateGroupMedia(String mediaId,
+      {String? caption, List<String>? taggedDogIds}) async {
     final headers = await _getHeaders();
     final body = <String, dynamic>{};
     if (caption != null) body['caption'] = caption;
-    if (taggedDogIds != null) body['tagged_dog_ids'] = taggedDogIds.map((id) => int.parse(id)).toList();
+    if (taggedDogIds != null)
+      body['tagged_dog_ids'] = taggedDogIds.map((id) => int.parse(id)).toList();
 
     final response = await http.patch(
       Uri.parse('${AuthService.baseUrl}/api/feed/$mediaId/'),
@@ -1350,7 +1509,8 @@ class ApiDataService implements DataService {
 
   @override
   Future<List<Map<String, dynamic>>> getReactionDetails(String mediaId) async {
-    final response = await _get(Uri.parse('${AuthService.baseUrl}/api/feed/$mediaId/reaction_details/'));
+    final response = await _get(Uri.parse(
+        '${AuthService.baseUrl}/api/feed/$mediaId/reaction_details/'));
 
     if (response.statusCode == 200) {
       final List<dynamic> data = json.decode(response.body);
@@ -1360,10 +1520,10 @@ class ApiDataService implements DataService {
     }
   }
 
-
   @override
   Future<List<OwnerProfile>> getOwners() async {
-    final response = await _get(Uri.parse('${AuthService.baseUrl}/api/profile/get_owners/'));
+    final response =
+        await _get(Uri.parse('${AuthService.baseUrl}/api/profile/get_owners/'));
 
     if (response.statusCode == 200) {
       final List<dynamic> data = json.decode(response.body);
@@ -1374,7 +1534,8 @@ class ApiDataService implements DataService {
   }
 
   @override
-  Future<void> addComment(String mediaId, String text, {bool isProfilePhoto = false}) async {
+  Future<void> addComment(String mediaId, String text,
+      {bool isProfilePhoto = false}) async {
     final headers = await _getHeaders();
     final endpoint = isProfilePhoto ? 'photos' : 'feed';
     final response = await http.post(
@@ -1425,7 +1586,8 @@ class ApiDataService implements DataService {
         'dogs': dogIds,
         'start_date': startDate.toIso8601String().split('T').first,
         'end_date': endDate.toIso8601String().split('T').first,
-        if (specialInstructions != null) 'special_instructions': specialInstructions,
+        if (specialInstructions != null)
+          'special_instructions': specialInstructions,
         if (ownerId != null) 'owner': ownerId,
       }),
     );
@@ -1450,10 +1612,12 @@ class ApiDataService implements DataService {
     }
   }
 
-  Future<void> updateBoardingRequestStatus(int requestId, String status, {int? assignedStaffId}) async {
+  Future<void> updateBoardingRequestStatus(int requestId, String status,
+      {int? assignedStaffId}) async {
     final headers = await _getHeaders();
     final response = await http.post(
-      Uri.parse('${AuthService.baseUrl}/api/boarding-requests/$requestId/change_status/'),
+      Uri.parse(
+          '${AuthService.baseUrl}/api/boarding-requests/$requestId/change_status/'),
       headers: headers,
       body: json.encode({
         'status': status,
@@ -1510,9 +1674,12 @@ class ApiDataService implements DataService {
       Uri.parse('${AuthService.baseUrl}/api/boarding-requests/$requestId/'),
       headers: headers,
       body: json.encode({
-        if (startDate != null) 'start_date': startDate.toIso8601String().split('T').first,
-        if (endDate != null) 'end_date': endDate.toIso8601String().split('T').first,
-        if (specialInstructions != null) 'special_instructions': specialInstructions,
+        if (startDate != null)
+          'start_date': startDate.toIso8601String().split('T').first,
+        if (endDate != null)
+          'end_date': endDate.toIso8601String().split('T').first,
+        if (specialInstructions != null)
+          'special_instructions': specialInstructions,
       }),
     );
 
@@ -1536,10 +1703,12 @@ class ApiDataService implements DataService {
     }
   }
 
-  Future<void> _postBoardingAction(int requestId, String action, Map<String, dynamic> body, String fallback) async {
+  Future<void> _postBoardingAction(int requestId, String action,
+      Map<String, dynamic> body, String fallback) async {
     final headers = await _getHeaders();
     final response = await http.post(
-      Uri.parse('${AuthService.baseUrl}/api/boarding-requests/$requestId/$action/'),
+      Uri.parse(
+          '${AuthService.baseUrl}/api/boarding-requests/$requestId/$action/'),
       headers: headers,
       body: json.encode(body),
     );
@@ -1549,7 +1718,9 @@ class ApiDataService implements DataService {
         final errorData = json.decode(response.body);
         if (errorData is Map && errorData.isNotEmpty) {
           final first = errorData['detail'] ?? errorData.values.first;
-          errorMessage = first is List && first.isNotEmpty ? first.first.toString() : first.toString();
+          errorMessage = first is List && first.isNotEmpty
+              ? first.first.toString()
+              : first.toString();
         }
       } catch (_) {
         errorMessage = 'Server error (${response.statusCode})';
@@ -1559,25 +1730,36 @@ class ApiDataService implements DataService {
   }
 
   @override
-  Future<void> requestBoardingChange(int requestId, {required DateTime startDate, required DateTime endDate, String? note}) {
-    return _postBoardingAction(requestId, 'request_change', {
-      'start_date': startDate.toIso8601String().split('T').first,
-      'end_date': endDate.toIso8601String().split('T').first,
-      if (note != null && note.isNotEmpty) 'note': note,
-    }, 'Failed to request the change');
+  Future<void> requestBoardingChange(int requestId,
+      {required DateTime startDate, required DateTime endDate, String? note}) {
+    return _postBoardingAction(
+        requestId,
+        'request_change',
+        {
+          'start_date': startDate.toIso8601String().split('T').first,
+          'end_date': endDate.toIso8601String().split('T').first,
+          if (note != null && note.isNotEmpty) 'note': note,
+        },
+        'Failed to request the change');
   }
 
   @override
   Future<void> withdrawBoardingChange(int requestId) {
-    return _postBoardingAction(requestId, 'withdraw_change', {}, 'Failed to withdraw the change');
+    return _postBoardingAction(
+        requestId, 'withdraw_change', {}, 'Failed to withdraw the change');
   }
 
   @override
-  Future<void> reviewBoardingChange(int requestId, {required bool approve, String? reason}) {
-    return _postBoardingAction(requestId, 'review_change', {
-      'decision': approve ? 'APPROVE' : 'DENY',
-      if (reason != null && reason.isNotEmpty) 'reason': reason,
-    }, 'Failed to review the change');
+  Future<void> reviewBoardingChange(int requestId,
+      {required bool approve, String? reason}) {
+    return _postBoardingAction(
+        requestId,
+        'review_change',
+        {
+          'decision': approve ? 'APPROVE' : 'DENY',
+          if (reason != null && reason.isNotEmpty) 'reason': reason,
+        },
+        'Failed to review the change');
   }
 
   /// Set or change which staff member a boarding dog stays with. Pass null to
@@ -1585,7 +1767,8 @@ class ApiDataService implements DataService {
   Future<void> assignBoardingStaff(int requestId, int? staffId) async {
     final headers = await _getHeaders();
     final response = await http.post(
-      Uri.parse('${AuthService.baseUrl}/api/boarding-requests/$requestId/assign_staff/'),
+      Uri.parse(
+          '${AuthService.baseUrl}/api/boarding-requests/$requestId/assign_staff/'),
       headers: headers,
       body: json.encode({'assigned_staff_id': staffId}),
     );
@@ -1651,7 +1834,8 @@ class ApiDataService implements DataService {
 
   @override
   Future<List<DailyDogAssignment>> getMyAssignments({DateTime? date}) async {
-    final response = await _get(Uri.parse('${AuthService.baseUrl}/api/daily-assignments/my_assignments/${_dateParam(date)}'));
+    final response = await _get(Uri.parse(
+        '${AuthService.baseUrl}/api/daily-assignments/my_assignments/${_dateParam(date)}'));
     if (response.statusCode == 200) {
       final List<dynamic> data = json.decode(response.body);
       return data.map((j) => DailyDogAssignment.fromJson(j)).toList();
@@ -1668,14 +1852,17 @@ class ApiDataService implements DataService {
     try {
       final headers = await _getHeaders();
       final response = await http.get(
-        Uri.parse('${AuthService.baseUrl}/api/daily-assignments/today/${_dateParam(date)}'),
+        Uri.parse(
+            '${AuthService.baseUrl}/api/daily-assignments/today/${_dateParam(date)}'),
         headers: headers,
         timeout: _readTimeout,
       );
       if (response.statusCode == 200) {
         final List<dynamic> data = json.decode(response.body);
         // Cache the raw JSON so staff can view their route offline
-        await cache.cacheAssignments(effectiveDate, data.cast<Map<String, dynamic>>(), session: session);
+        await cache.cacheAssignments(
+            effectiveDate, data.cast<Map<String, dynamic>>(),
+            session: session);
         return data.map((j) => DailyDogAssignment.fromJson(j)).toList();
       } else {
         throw Exception('Failed to load today assignments');
@@ -1690,7 +1877,9 @@ class ApiDataService implements DataService {
       if (NoConnectionException.isNetworkError(e)) {
         final cached = cache.getCachedAssignments(effectiveDate);
         if (cached != null) {
-          return cached.data.map((j) => DailyDogAssignment.fromJson(j)).toList();
+          return cached.data
+              .map((j) => DailyDogAssignment.fromJson(j))
+              .toList();
         }
       }
       rethrow;
@@ -1698,12 +1887,14 @@ class ApiDataService implements DataService {
   }
 
   @override
-  Future<List<CompatibilityConflict>> getCompatibilityConflicts({DateTime? date}) async {
+  Future<List<CompatibilityConflict>> getCompatibilityConflicts(
+      {DateTime? date}) async {
     // scope=all: same-day pairs as well as same-pickup-group pairs. The
     // server defaults to group-only for app versions that predate the split.
     final dateParam = _dateParam(date);
     final query = dateParam.isEmpty ? '?scope=all' : '$dateParam&scope=all';
-    final response = await _get(Uri.parse('${AuthService.baseUrl}/api/daily-assignments/compatibility_conflicts/$query'));
+    final response = await _get(Uri.parse(
+        '${AuthService.baseUrl}/api/daily-assignments/compatibility_conflicts/$query'));
     if (response.statusCode == 200) {
       final data = json.decode(response.body) as Map<String, dynamic>;
       final list = data['conflicts'] as List<dynamic>? ?? [];
@@ -1711,7 +1902,8 @@ class ApiDataService implements DataService {
           .map((c) => CompatibilityConflict.fromJson(c as Map<String, dynamic>))
           .toList();
     }
-    throw Exception('Failed to load compatibility conflicts: ${response.statusCode}');
+    throw Exception(
+        'Failed to load compatibility conflicts: ${response.statusCode}');
   }
 
   @override
@@ -1719,7 +1911,8 @@ class ApiDataService implements DataService {
     final response = await _get(Uri.parse(
         '${AuthService.baseUrl}/api/daily-assignments/changes/${_dateParam(date)}'));
     if (response.statusCode == 200) {
-      return DayChanges.fromJson(json.decode(response.body) as Map<String, dynamic>);
+      return DayChanges.fromJson(
+          json.decode(response.body) as Map<String, dynamic>);
     }
     throw Exception('Failed to load day changes: ${response.statusCode}');
   }
@@ -1731,7 +1924,8 @@ class ApiDataService implements DataService {
   }) async {
     final headers = await _getHeaders();
     final response = await http.post(
-      Uri.parse('${AuthService.baseUrl}/api/daily-assignments/acknowledge_changes/'),
+      Uri.parse(
+          '${AuthService.baseUrl}/api/daily-assignments/acknowledge_changes/'),
       headers: headers,
       body: json.encode({
         'date': _dateBody(date),
@@ -1742,7 +1936,8 @@ class ApiDataService implements DataService {
       }),
     );
     if (response.statusCode == 200) {
-      return DayChanges.fromJson(json.decode(response.body) as Map<String, dynamic>);
+      return DayChanges.fromJson(
+          json.decode(response.body) as Map<String, dynamic>);
     }
     throw Exception('Failed to confirm changes: ${response.statusCode}');
   }
@@ -1756,10 +1951,12 @@ class ApiDataService implements DataService {
   }) async {
     final headers = await _getHeaders();
     final response = await http.post(
-      Uri.parse('${AuthService.baseUrl}/api/daily-assignments/acknowledge_conflict/'),
+      Uri.parse(
+          '${AuthService.baseUrl}/api/daily-assignments/acknowledge_conflict/'),
       headers: headers,
       body: json.encode({
-        'date': '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}',
+        'date':
+            '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}',
         'dog_a': dogAId,
         'dog_b': dogBId,
         if (dogIds.length > 2) 'dogs': dogIds,
@@ -1772,16 +1969,20 @@ class ApiDataService implements DataService {
 
   @override
   Future<PhotoTaggingStatus> getPhotoTagging({DateTime? date}) async {
-    final response = await _get(Uri.parse('${AuthService.baseUrl}/api/daily-assignments/photo_tagging/${_dateParam(date)}'));
+    final response = await _get(Uri.parse(
+        '${AuthService.baseUrl}/api/daily-assignments/photo_tagging/${_dateParam(date)}'));
     if (response.statusCode == 200) {
-      return PhotoTaggingStatus.fromJson(json.decode(response.body) as Map<String, dynamic>);
+      return PhotoTaggingStatus.fromJson(
+          json.decode(response.body) as Map<String, dynamic>);
     }
-    throw Exception('Failed to load photo tagging status: ${response.statusCode}');
+    throw Exception(
+        'Failed to load photo tagging status: ${response.statusCode}');
   }
 
   @override
   Future<List<DogBirthday>> getBirthdays({DateTime? date}) async {
-    final response = await _get(Uri.parse('${AuthService.baseUrl}/api/daily-assignments/birthdays/${_dateParam(date)}'));
+    final response = await _get(Uri.parse(
+        '${AuthService.baseUrl}/api/daily-assignments/birthdays/${_dateParam(date)}'));
     if (response.statusCode == 200) {
       final body = json.decode(response.body) as Map<String, dynamic>;
       return (body['birthdays'] as List<dynamic>? ?? [])
@@ -1793,9 +1994,11 @@ class ApiDataService implements DataService {
 
   @override
   Future<OwnerHandoverStatus> getOwnerHandovers({DateTime? date}) async {
-    final response = await _get(Uri.parse('${AuthService.baseUrl}/api/daily-assignments/owner_handovers/${_dateParam(date)}'));
+    final response = await _get(Uri.parse(
+        '${AuthService.baseUrl}/api/daily-assignments/owner_handovers/${_dateParam(date)}'));
     if (response.statusCode == 200) {
-      return OwnerHandoverStatus.fromJson(json.decode(response.body) as Map<String, dynamic>);
+      return OwnerHandoverStatus.fromJson(
+          json.decode(response.body) as Map<String, dynamic>);
     }
     throw Exception('Failed to load owner handovers: ${response.statusCode}');
   }
@@ -1808,7 +2011,8 @@ class ApiDataService implements DataService {
   }) async {
     final headers = await _getHeaders();
     final response = await http.post(
-      Uri.parse('${AuthService.baseUrl}/api/daily-assignments/owner_handovers/'),
+      Uri.parse(
+          '${AuthService.baseUrl}/api/daily-assignments/owner_handovers/'),
       headers: headers,
       body: json.encode({
         'date': _dateBody(date),
@@ -1817,18 +2021,24 @@ class ApiDataService implements DataService {
       }),
     );
     if (response.statusCode == 200) {
-      return OwnerHandoverStatus.fromJson(json.decode(response.body) as Map<String, dynamic>);
+      return OwnerHandoverStatus.fromJson(
+          json.decode(response.body) as Map<String, dynamic>);
     }
     String detail = '';
     try {
-      detail = (json.decode(response.body) as Map<String, dynamic>)['detail']?.toString() ?? '';
+      detail = (json.decode(response.body) as Map<String, dynamic>)['detail']
+              ?.toString() ??
+          '';
     } catch (_) {}
-    throw Exception(detail.isNotEmpty ? detail : 'Failed to assign owner handover: ${response.statusCode}');
+    throw Exception(detail.isNotEmpty
+        ? detail
+        : 'Failed to assign owner handover: ${response.statusCode}');
   }
 
   @override
   Future<List<Dog>> getUnassignedDogs({DateTime? date}) async {
-    final response = await _get(Uri.parse('${AuthService.baseUrl}/api/daily-assignments/unassigned_dogs/${_dateParam(date)}'));
+    final response = await _get(Uri.parse(
+        '${AuthService.baseUrl}/api/daily-assignments/unassigned_dogs/${_dateParam(date)}'));
     if (response.statusCode == 200) {
       final List<dynamic> data = json.decode(response.body);
       return _parseDogsList(data);
@@ -1838,7 +2048,8 @@ class ApiDataService implements DataService {
   }
 
   @override
-  Future<AssignDogsResult> assignDogsToMe(List<int> dogIds, {DateTime? date}) async {
+  Future<AssignDogsResult> assignDogsToMe(List<int> dogIds,
+      {DateTime? date}) async {
     final headers = await _getHeaders();
     final body = <String, dynamic>{'dog_ids': dogIds};
     final d = _dateBody(date);
@@ -1851,12 +2062,17 @@ class ApiDataService implements DataService {
     if (response.statusCode == 201) {
       // All dogs assigned successfully (plain list)
       final List<dynamic> data = json.decode(response.body);
-      return AssignDogsResult(created: data.map((j) => DailyDogAssignment.fromJson(j)).toList());
+      return AssignDogsResult(
+          created: data.map((j) => DailyDogAssignment.fromJson(j)).toList());
     } else if (response.statusCode == 200) {
       // Some dogs skipped (object with created + skipped)
       final Map<String, dynamic> result = json.decode(response.body);
-      final created = (result['created'] as List<dynamic>).map((j) => DailyDogAssignment.fromJson(j)).toList();
-      final skipped = (result['skipped'] as List<dynamic>).map((j) => SkippedDog.fromJson(j)).toList();
+      final created = (result['created'] as List<dynamic>)
+          .map((j) => DailyDogAssignment.fromJson(j))
+          .toList();
+      final skipped = (result['skipped'] as List<dynamic>)
+          .map((j) => SkippedDog.fromJson(j))
+          .toList();
       return AssignDogsResult(created: created, skipped: skipped);
     } else {
       throw Exception('Failed to assign dogs');
@@ -1864,9 +2080,13 @@ class ApiDataService implements DataService {
   }
 
   @override
-  Future<AssignDogsResult> assignDogs(List<int> dogIds, int staffMemberId, {DateTime? date}) async {
+  Future<AssignDogsResult> assignDogs(List<int> dogIds, int staffMemberId,
+      {DateTime? date}) async {
     final headers = await _getHeaders();
-    final body = <String, dynamic>{'dog_ids': dogIds, 'staff_member_id': staffMemberId};
+    final body = <String, dynamic>{
+      'dog_ids': dogIds,
+      'staff_member_id': staffMemberId
+    };
     final d = _dateBody(date);
     if (d.isNotEmpty) body['date'] = d;
     final response = await http.post(
@@ -1876,11 +2096,16 @@ class ApiDataService implements DataService {
     );
     if (response.statusCode == 201) {
       final List<dynamic> data = json.decode(response.body);
-      return AssignDogsResult(created: data.map((j) => DailyDogAssignment.fromJson(j)).toList());
+      return AssignDogsResult(
+          created: data.map((j) => DailyDogAssignment.fromJson(j)).toList());
     } else if (response.statusCode == 200) {
       final Map<String, dynamic> result = json.decode(response.body);
-      final created = (result['created'] as List<dynamic>).map((j) => DailyDogAssignment.fromJson(j)).toList();
-      final skipped = (result['skipped'] as List<dynamic>).map((j) => SkippedDog.fromJson(j)).toList();
+      final created = (result['created'] as List<dynamic>)
+          .map((j) => DailyDogAssignment.fromJson(j))
+          .toList();
+      final skipped = (result['skipped'] as List<dynamic>)
+          .map((j) => SkippedDog.fromJson(j))
+          .toList();
       return AssignDogsResult(created: created, skipped: skipped);
     } else {
       String errorMessage = 'Failed to assign dogs';
@@ -1896,7 +2121,8 @@ class ApiDataService implements DataService {
 
   @override
   Future<List<Map<String, dynamic>>> getStaffMembers() async {
-    final response = await _get(Uri.parse('${AuthService.baseUrl}/api/daily-assignments/staff_members/'));
+    final response = await _get(Uri.parse(
+        '${AuthService.baseUrl}/api/daily-assignments/staff_members/'));
     if (response.statusCode == 200) {
       final List<dynamic> data = json.decode(response.body);
       return data.cast<Map<String, dynamic>>();
@@ -1906,10 +2132,12 @@ class ApiDataService implements DataService {
   }
 
   @override
-  Future<DailyDogAssignment> updateAssignmentStatus(int assignmentId, AssignmentStatus status) async {
+  Future<DailyDogAssignment> updateAssignmentStatus(
+      int assignmentId, AssignmentStatus status) async {
     final headers = await _getHeaders();
     final response = await http.post(
-      Uri.parse('${AuthService.baseUrl}/api/daily-assignments/$assignmentId/update_status/'),
+      Uri.parse(
+          '${AuthService.baseUrl}/api/daily-assignments/$assignmentId/update_status/'),
       headers: headers,
       body: json.encode({'status': status.apiValue}),
     );
@@ -1931,13 +2159,16 @@ class ApiDataService implements DataService {
   }) async {
     final headers = await _getHeaders();
     final response = await http.patch(
-      Uri.parse('${AuthService.baseUrl}/api/daily-assignments/$assignmentId/transport/'),
+      Uri.parse(
+          '${AuthService.baseUrl}/api/daily-assignments/$assignmentId/transport/'),
       headers: headers,
       body: json.encode({
         'owner_brings': ownerBrings,
         'owner_collects': ownerCollects,
-        'owner_brings_time': ownerBringsTime == null ? null : formatApiTime(ownerBringsTime),
-        'owner_collects_time': ownerCollectsTime == null ? null : formatApiTime(ownerCollectsTime),
+        'owner_brings_time':
+            ownerBringsTime == null ? null : formatApiTime(ownerBringsTime),
+        'owner_collects_time':
+            ownerCollectsTime == null ? null : formatApiTime(ownerCollectsTime),
         // Only sent when the caller chose them, so a transport edit that
         // never showed the address pickers can't reset the day's address.
         if (addresses != null) 'pickup_address': addresses.pickup,
@@ -1947,15 +2178,21 @@ class ApiDataService implements DataService {
     if (response.statusCode == 200) {
       return DailyDogAssignment.fromJson(json.decode(response.body));
     }
-    throw Exception('Failed to set transport (${response.statusCode}): ${response.body}');
+    throw Exception(
+        'Failed to set transport (${response.statusCode}): ${response.body}');
   }
 
   @override
-  Future<DailyDogAssignment> setAssignmentAddresses(int assignmentId, {required int? pickupAddressId, required int? dropoffAddressId}) async {
+  Future<DailyDogAssignment> setAssignmentAddresses(int assignmentId,
+      {required int? pickupAddressId, required int? dropoffAddressId}) async {
     final response = await http.patch(
-      Uri.parse('${AuthService.baseUrl}/api/daily-assignments/$assignmentId/transport/'),
+      Uri.parse(
+          '${AuthService.baseUrl}/api/daily-assignments/$assignmentId/transport/'),
       headers: await _getHeaders(),
-      body: json.encode({'pickup_address': pickupAddressId, 'dropoff_address': dropoffAddressId}),
+      body: json.encode({
+        'pickup_address': pickupAddressId,
+        'dropoff_address': dropoffAddressId
+      }),
     );
     if (response.statusCode == 200) {
       return DailyDogAssignment.fromJson(json.decode(response.body));
@@ -1971,7 +2208,8 @@ class ApiDataService implements DataService {
   }) async {
     final headers = await _getHeaders();
     final response = await http.post(
-      Uri.parse('${AuthService.baseUrl}/api/daily-assignments/$assignmentId/reassign/'),
+      Uri.parse(
+          '${AuthService.baseUrl}/api/daily-assignments/$assignmentId/reassign/'),
       headers: headers,
       body: json.encode({
         'staff_member_id': newStaffMemberId,
@@ -2035,7 +2273,8 @@ class ApiDataService implements DataService {
   }) async {
     final headers = await _getHeaders();
     final response = await http.post(
-      Uri.parse('${AuthService.baseUrl}/api/daily-assignments/$assignmentId/unassign/'),
+      Uri.parse(
+          '${AuthService.baseUrl}/api/daily-assignments/$assignmentId/unassign/'),
       headers: headers,
       body: json.encode({'scope': scope.apiValue}),
     );
@@ -2110,16 +2349,19 @@ class ApiDataService implements DataService {
   }
 
   @override
-  Future<List<Map<String, dynamic>>> getWeekdayRoster({int? weekday, int? staffMemberId}) async {
+  Future<List<Map<String, dynamic>>> getWeekdayRoster(
+      {int? weekday, int? staffMemberId}) async {
     final headers = await _getHeaders();
     final params = <String, String>{};
     if (weekday != null) params['weekday'] = weekday.toString();
-    if (staffMemberId != null) params['staff_member_id'] = staffMemberId.toString();
+    if (staffMemberId != null)
+      params['staff_member_id'] = staffMemberId.toString();
     final qs = params.isEmpty
         ? ''
         : '?${params.entries.map((e) => '${e.key}=${e.value}').join('&')}';
     final response = await http.get(
-      Uri.parse('${AuthService.baseUrl}/api/daily-assignments/weekday_roster/$qs'),
+      Uri.parse(
+          '${AuthService.baseUrl}/api/daily-assignments/weekday_roster/$qs'),
       headers: headers,
       timeout: _readTimeout,
     );
@@ -2132,7 +2374,8 @@ class ApiDataService implements DataService {
 
   @override
   Future<Map<String, dynamic>> getSuggestedAssignments({DateTime? date}) async {
-    final response = await _get(Uri.parse('${AuthService.baseUrl}/api/daily-assignments/suggested_assignments/${_dateParam(date)}'));
+    final response = await _get(Uri.parse(
+        '${AuthService.baseUrl}/api/daily-assignments/suggested_assignments/${_dateParam(date)}'));
     if (response.statusCode == 200) {
       return Map<String, dynamic>.from(json.decode(response.body));
     } else {
@@ -2166,7 +2409,8 @@ class ApiDataService implements DataService {
   }
 
   @override
-  Future<void> sendTrafficAlert(String alertType, {DateTime? date, String? detail, List<int>? dogIds}) async {
+  Future<void> sendTrafficAlert(String alertType,
+      {DateTime? date, String? detail, List<int>? dogIds}) async {
     final headers = await _getHeaders();
     final body = <String, dynamic>{'alert_type': alertType};
     final d = _dateBody(date);
@@ -2174,7 +2418,8 @@ class ApiDataService implements DataService {
     if (detail != null && detail.isNotEmpty) body['detail'] = detail;
     if (dogIds != null && dogIds.isNotEmpty) body['dog_ids'] = dogIds;
     final response = await http.post(
-      Uri.parse('${AuthService.baseUrl}/api/daily-assignments/send_traffic_alert/'),
+      Uri.parse(
+          '${AuthService.baseUrl}/api/daily-assignments/send_traffic_alert/'),
       headers: headers,
       body: json.encode(body),
     );
@@ -2213,64 +2458,81 @@ class ApiDataService implements DataService {
   String _errorDetail(http.Response response, String fallback) {
     try {
       final errorData = json.decode(response.body);
-      if (errorData is Map && errorData['detail'] != null) return errorData['detail'].toString();
+      if (errorData is Map && errorData['detail'] != null)
+        return errorData['detail'].toString();
     } catch (_) {}
     return fallback;
   }
 
   @override
   Future<bool> isRoutePlanningEnabled() async {
-    final response = await _get(Uri.parse('${AuthService.baseUrl}/api/daily-assignments/route_planning_status/'));
+    final response = await _get(Uri.parse(
+        '${AuthService.baseUrl}/api/daily-assignments/route_planning_status/'));
     if (response.statusCode != 200) return false;
     final data = json.decode(response.body);
     return data is Map && data['enabled'] == true;
   }
 
   @override
-  Future<RouteOptimisation> optimiseRoute({required int staffMemberId, DateTime? date}) async {
+  Future<RouteOptimisation> optimiseRoute(
+      {required int staffMemberId, DateTime? date}) async {
     final response = await http.post(
-      Uri.parse('${AuthService.baseUrl}/api/daily-assignments/optimise_route/${_dateParam(date)}'),
+      Uri.parse(
+          '${AuthService.baseUrl}/api/daily-assignments/optimise_route/${_dateParam(date)}'),
       headers: await _getHeaders(),
       body: json.encode({'staff_member_id': staffMemberId}),
     );
-    if (response.statusCode != 200) throw Exception(_errorDetail(response, 'Failed to optimise the route'));
+    if (response.statusCode != 200)
+      throw Exception(_errorDetail(response, 'Failed to optimise the route'));
     return RouteOptimisation.fromJson(json.decode(response.body));
   }
 
   @override
   Future<List<RoutePlanDriver>> getRoutePlanDrivers({DateTime? date}) async {
-    final response = await _get(Uri.parse('${AuthService.baseUrl}/api/daily-assignments/route_plan_drivers/${_dateParam(date)}'));
-    if (response.statusCode != 200) throw Exception(_errorDetail(response, 'Failed to load drivers'));
-    return (json.decode(response.body) as List).map((d) => RoutePlanDriver.fromJson(d)).toList();
+    final response = await _get(Uri.parse(
+        '${AuthService.baseUrl}/api/daily-assignments/route_plan_drivers/${_dateParam(date)}'));
+    if (response.statusCode != 200)
+      throw Exception(_errorDetail(response, 'Failed to load drivers'));
+    return (json.decode(response.body) as List)
+        .map((d) => RoutePlanDriver.fromJson(d))
+        .toList();
   }
 
   @override
-  Future<RoutePlan> planRoutes({required Map<int, int?> drivers, DateTime? date}) async {
+  Future<RoutePlan> planRoutes(
+      {required Map<int, int?> drivers, DateTime? date}) async {
     final response = await http.post(
-      Uri.parse('${AuthService.baseUrl}/api/daily-assignments/plan_routes/${_dateParam(date)}'),
+      Uri.parse(
+          '${AuthService.baseUrl}/api/daily-assignments/plan_routes/${_dateParam(date)}'),
       headers: await _getHeaders(),
       body: json.encode({
         'drivers': [
-          for (final e in drivers.entries) {'staff_member_id': e.key, 'capacity': e.value},
+          for (final e in drivers.entries)
+            {'staff_member_id': e.key, 'capacity': e.value},
         ],
       }),
     );
-    if (response.statusCode != 200) throw Exception(_errorDetail(response, 'Failed to plan routes'));
+    if (response.statusCode != 200)
+      throw Exception(_errorDetail(response, 'Failed to plan routes'));
     return RoutePlan.fromJson(json.decode(response.body));
   }
 
   @override
-  Future<int> applyRoutePlan({required Map<int, List<int>> routes, DateTime? date}) async {
+  Future<int> applyRoutePlan(
+      {required Map<int, List<int>> routes, DateTime? date}) async {
     final response = await http.post(
-      Uri.parse('${AuthService.baseUrl}/api/daily-assignments/apply_route_plan/${_dateParam(date)}'),
+      Uri.parse(
+          '${AuthService.baseUrl}/api/daily-assignments/apply_route_plan/${_dateParam(date)}'),
       headers: await _getHeaders(),
       body: json.encode({
         'routes': [
-          for (final e in routes.entries) {'staff_member_id': e.key, 'dog_ids': e.value},
+          for (final e in routes.entries)
+            {'staff_member_id': e.key, 'dog_ids': e.value},
         ],
       }),
     );
-    if (response.statusCode != 200) throw Exception(_errorDetail(response, 'Failed to apply the plan'));
+    if (response.statusCode != 200)
+      throw Exception(_errorDetail(response, 'Failed to apply the plan'));
     return (json.decode(response.body)['moved'] as num?)?.toInt() ?? 0;
   }
 
@@ -2278,7 +2540,8 @@ class ApiDataService implements DataService {
 
   @override
   Future<List<SupportQuery>> getSupportQueries() async {
-    final response = await _get(Uri.parse('${AuthService.baseUrl}/api/support-queries/'));
+    final response =
+        await _get(Uri.parse('${AuthService.baseUrl}/api/support-queries/'));
     if (response.statusCode == 200) {
       final List<dynamic> data = json.decode(response.body);
       return data.map((json) => SupportQuery.fromJson(json)).toList();
@@ -2289,7 +2552,8 @@ class ApiDataService implements DataService {
 
   @override
   Future<SupportQuery> getSupportQuery(int queryId) async {
-    final response = await _get(Uri.parse('${AuthService.baseUrl}/api/support-queries/$queryId/'));
+    final response = await _get(
+        Uri.parse('${AuthService.baseUrl}/api/support-queries/$queryId/'));
     if (response.statusCode == 200) {
       return SupportQuery.fromJson(json.decode(response.body));
     } else {
@@ -2298,12 +2562,14 @@ class ApiDataService implements DataService {
   }
 
   @override
-  Future<SupportQuery> createSupportQuery({required String subject, required String initialMessage}) async {
+  Future<SupportQuery> createSupportQuery(
+      {required String subject, required String initialMessage}) async {
     final headers = await _getHeaders();
     final response = await http.post(
       Uri.parse('${AuthService.baseUrl}/api/support-queries/'),
       headers: headers,
-      body: json.encode({'subject': subject, 'initial_message': initialMessage}),
+      body:
+          json.encode({'subject': subject, 'initial_message': initialMessage}),
     );
     if (response.statusCode != 201) {
       throw Exception('Failed to create query');
@@ -2312,12 +2578,19 @@ class ApiDataService implements DataService {
   }
 
   @override
-  Future<SupportQuery> createStaffQuery({required int ownerId, required String subject, required String initialMessage}) async {
+  Future<SupportQuery> createStaffQuery(
+      {required int ownerId,
+      required String subject,
+      required String initialMessage}) async {
     final headers = await _getHeaders();
     final response = await http.post(
       Uri.parse('${AuthService.baseUrl}/api/support-queries/'),
       headers: headers,
-      body: json.encode({'subject': subject, 'owner_id': ownerId, 'initial_message': initialMessage}),
+      body: json.encode({
+        'subject': subject,
+        'owner_id': ownerId,
+        'initial_message': initialMessage
+      }),
     );
     if (response.statusCode != 201) {
       throw Exception('Failed to create query');
@@ -2329,7 +2602,8 @@ class ApiDataService implements DataService {
   Future<SupportQuery> addQueryMessage(int queryId, String text) async {
     final headers = await _getHeaders();
     final response = await http.post(
-      Uri.parse('${AuthService.baseUrl}/api/support-queries/$queryId/add_message/'),
+      Uri.parse(
+          '${AuthService.baseUrl}/api/support-queries/$queryId/add_message/'),
       headers: headers,
       body: json.encode({'text': text}),
     );
@@ -2379,14 +2653,16 @@ class ApiDataService implements DataService {
   Future<void> markQueryRead(int queryId) async {
     final headers = await _getHeaders();
     await http.post(
-      Uri.parse('${AuthService.baseUrl}/api/support-queries/$queryId/mark_read/'),
+      Uri.parse(
+          '${AuthService.baseUrl}/api/support-queries/$queryId/mark_read/'),
       headers: headers,
     );
   }
 
   @override
   Future<int> getUnresolvedQueryCount() async {
-    final response = await _get(Uri.parse('${AuthService.baseUrl}/api/support-queries/unresolved_count/'));
+    final response = await _get(Uri.parse(
+        '${AuthService.baseUrl}/api/support-queries/unresolved_count/'));
     return _countFrom(response, 'the unanswered message count');
   }
 
@@ -2394,7 +2670,8 @@ class ApiDataService implements DataService {
 
   @override
   Future<List<ContactInquiry>> getContactInquiries() async {
-    final response = await _get(Uri.parse('${AuthService.baseUrl}/api/contact-inquiries/'));
+    final response =
+        await _get(Uri.parse('${AuthService.baseUrl}/api/contact-inquiries/'));
     if (response.statusCode == 200) {
       final List<dynamic> data = json.decode(response.body);
       return data.map((j) => ContactInquiry.fromJson(j)).toList();
@@ -2407,7 +2684,8 @@ class ApiDataService implements DataService {
   Future<ContactInquiry> markInquiryRead(int inquiryId) async {
     final headers = await _getHeaders();
     final response = await http.post(
-      Uri.parse('${AuthService.baseUrl}/api/contact-inquiries/$inquiryId/mark_read/'),
+      Uri.parse(
+          '${AuthService.baseUrl}/api/contact-inquiries/$inquiryId/mark_read/'),
       headers: headers,
     );
     if (response.statusCode == 200) {
@@ -2421,7 +2699,8 @@ class ApiDataService implements DataService {
   Future<ContactInquiry> markInquiryUnread(int inquiryId) async {
     final headers = await _getHeaders();
     final response = await http.post(
-      Uri.parse('${AuthService.baseUrl}/api/contact-inquiries/$inquiryId/mark_unread/'),
+      Uri.parse(
+          '${AuthService.baseUrl}/api/contact-inquiries/$inquiryId/mark_unread/'),
       headers: headers,
     );
     if (response.statusCode == 200) {
@@ -2435,7 +2714,8 @@ class ApiDataService implements DataService {
   Future<ContactInquiry> markInquiryReplied(int inquiryId) async {
     final headers = await _getHeaders();
     final response = await http.post(
-      Uri.parse('${AuthService.baseUrl}/api/contact-inquiries/$inquiryId/mark_replied/'),
+      Uri.parse(
+          '${AuthService.baseUrl}/api/contact-inquiries/$inquiryId/mark_replied/'),
       headers: headers,
     );
     if (response.statusCode == 200) {
@@ -2449,7 +2729,8 @@ class ApiDataService implements DataService {
   Future<ContactInquiry> markInquiryUnreplied(int inquiryId) async {
     final headers = await _getHeaders();
     final response = await http.post(
-      Uri.parse('${AuthService.baseUrl}/api/contact-inquiries/$inquiryId/mark_unreplied/'),
+      Uri.parse(
+          '${AuthService.baseUrl}/api/contact-inquiries/$inquiryId/mark_unreplied/'),
       headers: headers,
     );
     if (response.statusCode == 200) {
@@ -2473,13 +2754,15 @@ class ApiDataService implements DataService {
 
   @override
   Future<int> getUnreadInquiryCount() async {
-    final response = await _get(Uri.parse('${AuthService.baseUrl}/api/contact-inquiries/unread_count/'));
+    final response = await _get(Uri.parse(
+        '${AuthService.baseUrl}/api/contact-inquiries/unread_count/'));
     return _countFrom(response, 'the enquiry count');
   }
 
   @override
   Future<Map<String, int>> getFeedTodayStats() async {
-    final response = await _get(Uri.parse('${AuthService.baseUrl}/api/feed/today_stats/'));
+    final response =
+        await _get(Uri.parse('${AuthService.baseUrl}/api/feed/today_stats/'));
     if (response.statusCode == 200) {
       final data = json.decode(response.body);
       return {
@@ -2503,12 +2786,14 @@ class ApiDataService implements DataService {
     }
     final uri = Uri.parse('${AuthService.baseUrl}/api/roadworks/')
         .replace(queryParameters: params.isNotEmpty ? params : null);
-    final response = await http.get(uri, headers: headers, timeout: _readTimeout);
+    final response =
+        await http.get(uri, headers: headers, timeout: _readTimeout);
     if (response.statusCode == 200) {
       final data = json.decode(response.body);
       final list = (data is Map ? data['results'] : data) as List? ?? const [];
       return list
-          .map((e) => RoadworkIssue.fromJson(Map<String, dynamic>.from(e as Map)))
+          .map((e) =>
+              RoadworkIssue.fromJson(Map<String, dynamic>.from(e as Map)))
           .toList();
     }
     // Throws like its siblings; every caller swallows it and shows no banner,
@@ -2516,13 +2801,18 @@ class ApiDataService implements DataService {
     throw Exception('Failed to load roadworks: ${response.statusCode}');
   }
 
-  Future<List<ClosureDay>> getClosureDays({DateTime? fromDate, DateTime? toDate}) async {
+  Future<List<ClosureDay>> getClosureDays(
+      {DateTime? fromDate, DateTime? toDate}) async {
     final headers = await _getHeaders();
     final params = <String, String>{};
-    if (fromDate != null) params['from_date'] = fromDate.toIso8601String().split('T').first;
-    if (toDate != null) params['to_date'] = toDate.toIso8601String().split('T').first;
-    final uri = Uri.parse('${AuthService.baseUrl}/api/closure-days/').replace(queryParameters: params.isNotEmpty ? params : null);
-    final response = await http.get(uri, headers: headers, timeout: _readTimeout);
+    if (fromDate != null)
+      params['from_date'] = fromDate.toIso8601String().split('T').first;
+    if (toDate != null)
+      params['to_date'] = toDate.toIso8601String().split('T').first;
+    final uri = Uri.parse('${AuthService.baseUrl}/api/closure-days/')
+        .replace(queryParameters: params.isNotEmpty ? params : null);
+    final response =
+        await http.get(uri, headers: headers, timeout: _readTimeout);
     if (response.statusCode == 200) {
       final List<dynamic> data = json.decode(response.body);
       return data.map((e) => ClosureDay.fromJson(e)).toList();
@@ -2531,7 +2821,11 @@ class ApiDataService implements DataService {
   }
 
   @override
-  Future<ClosureDay> createClosureDay({required DateTime date, required ClosureType closureType, String reason = '', int? capacityOverride}) async {
+  Future<ClosureDay> createClosureDay(
+      {required DateTime date,
+      required ClosureType closureType,
+      String reason = '',
+      int? capacityOverride}) async {
     final headers = await _getHeaders();
     final response = await http.post(
       Uri.parse('${AuthService.baseUrl}/api/closure-days/'),
@@ -2574,7 +2868,8 @@ class ApiDataService implements DataService {
       body: json.encode({
         'dog': dogId,
         'name': name,
-        'date_administered': dateAdministered.toIso8601String().split('T').first,
+        'date_administered':
+            dateAdministered.toIso8601String().split('T').first,
         'expiry_date': expiryDate.toIso8601String().split('T').first,
         'notes': notes,
       }),
@@ -2597,7 +2892,8 @@ class ApiDataService implements DataService {
     final body = <String, dynamic>{};
     if (name != null) body['name'] = name;
     if (dateAdministered != null) {
-      body['date_administered'] = dateAdministered.toIso8601String().split('T').first;
+      body['date_administered'] =
+          dateAdministered.toIso8601String().split('T').first;
     }
     if (expiryDate != null) {
       body['expiry_date'] = expiryDate.toIso8601String().split('T').first;
@@ -2645,13 +2941,21 @@ class ApiDataService implements DataService {
 
   @override
   Future<List<DogAddress>> getDogAddresses(String dogId) async {
-    final response = await _get(Uri.parse('${AuthService.baseUrl}/api/dog-addresses/?dog=$dogId'));
-    if (response.statusCode != 200) throw Exception('Failed to load addresses: ${response.statusCode}');
+    final response = await _get(
+        Uri.parse('${AuthService.baseUrl}/api/dog-addresses/?dog=$dogId'));
+    if (response.statusCode != 200)
+      throw Exception('Failed to load addresses: ${response.statusCode}');
     return DogAddress.listFromJson(json.decode(response.body));
   }
 
   @override
-  Future<DogAddress> saveDogAddress({required String dogId, int? id, required String label, required String address, required String postcode, required String accessInstructions}) async {
+  Future<DogAddress> saveDogAddress(
+      {required String dogId,
+      int? id,
+      required String label,
+      required String address,
+      required String postcode,
+      required String accessInstructions}) async {
     final body = json.encode({
       'dog': int.parse(dogId),
       'label': label,
@@ -2661,10 +2965,17 @@ class ApiDataService implements DataService {
     });
     final headers = await _getHeaders();
     final response = id == null
-        ? await http.post(Uri.parse('${AuthService.baseUrl}/api/dog-addresses/'), headers: headers, body: body)
-        : await http.patch(Uri.parse('${AuthService.baseUrl}/api/dog-addresses/$id/'), headers: headers, body: body);
+        ? await http.post(
+            Uri.parse('${AuthService.baseUrl}/api/dog-addresses/'),
+            headers: headers,
+            body: body)
+        : await http.patch(
+            Uri.parse('${AuthService.baseUrl}/api/dog-addresses/$id/'),
+            headers: headers,
+            body: body);
     if (response.statusCode != 200 && response.statusCode != 201) {
-      throw Exception(_validationMessage(response, 'Failed to save the address'));
+      throw Exception(
+          _validationMessage(response, 'Failed to save the address'));
     }
     return DogAddress.fromJson(json.decode(response.body));
   }
@@ -2676,7 +2987,8 @@ class ApiDataService implements DataService {
       headers: await _getHeaders(),
     );
     if (response.statusCode != 204) {
-      throw Exception(_validationMessage(response, 'Failed to delete the address'));
+      throw Exception(
+          _validationMessage(response, 'Failed to delete the address'));
     }
   }
 
@@ -2686,9 +2998,11 @@ class ApiDataService implements DataService {
   // byte comes through the token-checked download view.
 
   @override
-  Future<List<VaccinationCertificate>> getVaccinationCertificates(String dogId) async {
+  Future<List<VaccinationCertificate>> getVaccinationCertificates(
+      String dogId) async {
     final data = await _fetchAllPages(
-      Uri.parse('${AuthService.baseUrl}/api/vaccination-certificates/?dog=$dogId'),
+      Uri.parse(
+          '${AuthService.baseUrl}/api/vaccination-certificates/?dog=$dogId'),
     );
     return data.map((e) => VaccinationCertificate.fromJson(e)).toList();
   }
@@ -2709,7 +3023,9 @@ class ApiDataService implements DataService {
     DateTime? vaccinationDate,
   }) async {
     final mime = _certificateMimeType(filename).split('/');
-    final response = await _multipart('POST', Uri.parse('${AuthService.baseUrl}/api/vaccination-certificates/'), (request) {
+    final response = await _multipart('POST',
+        Uri.parse('${AuthService.baseUrl}/api/vaccination-certificates/'),
+        (request) {
       request.fields['dog'] = dogId;
       if (vaccinationDate != null) {
         request.fields['vaccination_date'] = formatApiDate(vaccinationDate)!;
@@ -2740,10 +3056,12 @@ class ApiDataService implements DataService {
   }
 
   @override
-  Future<int> sendCertificateReminder(String dogId) => _sendDogReminder(dogId, 'remind_certificate');
+  Future<int> sendCertificateReminder(String dogId) =>
+      _sendDogReminder(dogId, 'remind_certificate');
 
   @override
-  Future<int> sendDetailsReminder(String dogId) => _sendDogReminder(dogId, 'remind_details');
+  Future<int> sendDetailsReminder(String dogId) =>
+      _sendDogReminder(dogId, 'remind_details');
 
   Future<int> _sendDogReminder(String dogId, String action) async {
     final headers = await _getHeaders();
@@ -2758,7 +3076,8 @@ class ApiDataService implements DataService {
     String message = 'Failed to send the reminder';
     try {
       final body = json.decode(response.body);
-      if (body is Map && body['detail'] != null) message = body['detail'].toString();
+      if (body is Map && body['detail'] != null)
+        message = body['detail'].toString();
     } catch (_) {
       message = 'Server error (${response.statusCode})';
     }
@@ -2780,7 +3099,8 @@ class ApiDataService implements DataService {
       throw Exception(message);
     }
     if (response.statusCode != 204) {
-      throw Exception('Failed to remove the certificate (${response.statusCode})');
+      throw Exception(
+          'Failed to remove the certificate (${response.statusCode})');
     }
   }
 
@@ -2789,12 +3109,14 @@ class ApiDataService implements DataService {
     final headers = await _getHeaders();
     // Up to 10 MB on a rural connection: give it longer than a JSON read.
     final response = await http.get(
-      Uri.parse('${AuthService.baseUrl}/api/vaccination-certificates/$id/download/'),
+      Uri.parse(
+          '${AuthService.baseUrl}/api/vaccination-certificates/$id/download/'),
       headers: headers,
       timeout: const Duration(seconds: 120),
     );
     if (response.statusCode != 200) {
-      throw Exception('Failed to download the certificate (${response.statusCode})');
+      throw Exception(
+          'Failed to download the certificate (${response.statusCode})');
     }
     return response.bodyBytes;
   }
@@ -2802,14 +3124,17 @@ class ApiDataService implements DataService {
   // ── Owner calendar & waitlist ──────────────────────────────────────
 
   @override
-  Future<OwnerCalendar> getOwnerCalendar({DateTime? start, DateTime? end}) async {
+  Future<OwnerCalendar> getOwnerCalendar(
+      {DateTime? start, DateTime? end}) async {
     final headers = await _getHeaders();
     final params = <String, String>{};
-    if (start != null) params['start'] = start.toIso8601String().split('T').first;
+    if (start != null)
+      params['start'] = start.toIso8601String().split('T').first;
     if (end != null) params['end'] = end.toIso8601String().split('T').first;
     final uri = Uri.parse('${AuthService.baseUrl}/api/dogs/calendar/')
         .replace(queryParameters: params.isNotEmpty ? params : null);
-    final response = await http.get(uri, headers: headers, timeout: _readTimeout);
+    final response =
+        await http.get(uri, headers: headers, timeout: _readTimeout);
     if (response.statusCode == 200) {
       return OwnerCalendar.fromJson(json.decode(response.body));
     }
@@ -2854,12 +3179,14 @@ class ApiDataService implements DataService {
       headers: headers,
     );
     if (response.statusCode != 204) {
-      throw Exception('Failed to turn off calendar link: ${response.statusCode}');
+      throw Exception(
+          'Failed to turn off calendar link: ${response.statusCode}');
     }
   }
 
   @override
-  Future<WaitlistEntry> joinWaitlist({required String dogId, required DateTime date}) async {
+  Future<WaitlistEntry> joinWaitlist(
+      {required String dogId, required DateTime date}) async {
     final headers = await _getHeaders();
     final response = await http.post(
       Uri.parse('${AuthService.baseUrl}/api/waitlist/'),
@@ -2912,8 +3239,10 @@ class ApiDataService implements DataService {
     final params = <String, String>{};
     if (dogId != null) params['dog_id'] = dogId.toString();
     if (noteType != null) params['note_type'] = noteType;
-    final uri = Uri.parse('${AuthService.baseUrl}/api/dog-notes/').replace(queryParameters: params.isNotEmpty ? params : null);
-    final response = await http.get(uri, headers: headers, timeout: _readTimeout);
+    final uri = Uri.parse('${AuthService.baseUrl}/api/dog-notes/')
+        .replace(queryParameters: params.isNotEmpty ? params : null);
+    final response =
+        await http.get(uri, headers: headers, timeout: _readTimeout);
     if (response.statusCode == 200) {
       final List<dynamic> data = json.decode(response.body);
       return data.map((e) => DogNote.fromJson(e)).toList();
@@ -2922,7 +3251,13 @@ class ApiDataService implements DataService {
   }
 
   @override
-  Future<DogNote> createDogNote({required int dogId, int? relatedDogId, List<int> extraDogIds = const [], required DogNoteType noteType, required String text, bool isPositive = true}) async {
+  Future<DogNote> createDogNote(
+      {required int dogId,
+      int? relatedDogId,
+      List<int> extraDogIds = const [],
+      required DogNoteType noteType,
+      required String text,
+      bool isPositive = true}) async {
     final headers = await _getHeaders();
     final body = <String, dynamic>{
       'dog': dogId,
@@ -2944,7 +3279,8 @@ class ApiDataService implements DataService {
   }
 
   @override
-  Future<void> updateDogNote(int noteId, {String? text, bool? isPositive}) async {
+  Future<void> updateDogNote(int noteId,
+      {String? text, bool? isPositive}) async {
     final headers = await _getHeaders();
     final body = <String, dynamic>{};
     if (text != null) body['text'] = text;
@@ -2975,7 +3311,8 @@ class ApiDataService implements DataService {
 
   @override
   Future<List<StaffAvailability>> getMyAvailability() async {
-    final response = await _get(Uri.parse('${AuthService.baseUrl}/api/staff-availability/my_availability/'));
+    final response = await _get(Uri.parse(
+        '${AuthService.baseUrl}/api/staff-availability/my_availability/'));
     if (response.statusCode == 200) {
       final List<dynamic> data = json.decode(response.body);
       return data.map((e) => StaffAvailability.fromJson(e)).toList();
@@ -2984,10 +3321,12 @@ class ApiDataService implements DataService {
   }
 
   @override
-  Future<List<StaffAvailability>> setMyAvailability(List<Map<String, dynamic>> availability) async {
+  Future<List<StaffAvailability>> setMyAvailability(
+      List<Map<String, dynamic>> availability) async {
     final headers = await _getHeaders();
     final response = await http.post(
-      Uri.parse('${AuthService.baseUrl}/api/staff-availability/set_my_availability/'),
+      Uri.parse(
+          '${AuthService.baseUrl}/api/staff-availability/set_my_availability/'),
       headers: headers,
       body: json.encode({'availability': availability}),
     );
@@ -3000,21 +3339,26 @@ class ApiDataService implements DataService {
 
   @override
   Future<List<StaffAvailability>> getStaffAvailability(int staffId) async {
-    final response = await _get(Uri.parse('${AuthService.baseUrl}/api/staff-availability/?staff_member=$staffId'));
+    final response = await _get(Uri.parse(
+        '${AuthService.baseUrl}/api/staff-availability/?staff_member=$staffId'));
     if (response.statusCode == 200) {
       final List<dynamic> data = json.decode(response.body);
       return data.map((e) => StaffAvailability.fromJson(e)).toList();
     }
-    throw Exception('Failed to load staff availability: ${response.statusCode}');
+    throw Exception(
+        'Failed to load staff availability: ${response.statusCode}');
   }
 
   @override
-  Future<List<StaffAvailability>> setStaffAvailability(int staffId, List<Map<String, dynamic>> availability) async {
+  Future<List<StaffAvailability>> setStaffAvailability(
+      int staffId, List<Map<String, dynamic>> availability) async {
     final headers = await _getHeaders();
     final response = await http.post(
-      Uri.parse('${AuthService.baseUrl}/api/staff-availability/set_staff_availability/'),
+      Uri.parse(
+          '${AuthService.baseUrl}/api/staff-availability/set_staff_availability/'),
       headers: headers,
-      body: json.encode({'staff_member': staffId, 'availability': availability}),
+      body:
+          json.encode({'staff_member': staffId, 'availability': availability}),
     );
     if (response.statusCode == 200) {
       final List<dynamic> data = json.decode(response.body);
@@ -3025,7 +3369,8 @@ class ApiDataService implements DataService {
 
   @override
   Future<Map<String, dynamic>> getStaffCoverage() async {
-    final response = await _get(Uri.parse('${AuthService.baseUrl}/api/staff-availability/coverage/'));
+    final response = await _get(
+        Uri.parse('${AuthService.baseUrl}/api/staff-availability/coverage/'));
     if (response.statusCode == 200) {
       return json.decode(response.body);
     }
@@ -3033,11 +3378,14 @@ class ApiDataService implements DataService {
   }
 
   @override
-  Future<List<Map<String, dynamic>>> getAvailableStaffForDate(DateTime date) async {
+  Future<List<Map<String, dynamic>>> getAvailableStaffForDate(
+      DateTime date) async {
     final headers = await _getHeaders();
-    final dateParam = '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+    final dateParam =
+        '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
     final response = await http.get(
-      Uri.parse('${AuthService.baseUrl}/api/staff-availability/available_staff/$dateParam/'),
+      Uri.parse(
+          '${AuthService.baseUrl}/api/staff-availability/available_staff/$dateParam/'),
       headers: headers,
       timeout: _readTimeout,
     );
@@ -3049,19 +3397,23 @@ class ApiDataService implements DataService {
   }
 
   @override
-  Future<Map<DateTime, List<String>>> getTeamTimeOff({required DateTime start, required DateTime end}) async {
+  Future<Map<DateTime, List<String>>> getTeamTimeOff(
+      {required DateTime start, required DateTime end}) async {
     final headers = await _getHeaders();
     String fmt(DateTime d) =>
         '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
-    final uri = Uri.parse('${AuthService.baseUrl}/api/staff-availability/team_off/')
-        .replace(queryParameters: {'start': fmt(start), 'end': fmt(end)});
-    final response = await http.get(uri, headers: headers, timeout: _readTimeout);
+    final uri =
+        Uri.parse('${AuthService.baseUrl}/api/staff-availability/team_off/')
+            .replace(queryParameters: {'start': fmt(start), 'end': fmt(end)});
+    final response =
+        await http.get(uri, headers: headers, timeout: _readTimeout);
     if (response.statusCode == 200) {
       final Map<String, dynamic> data = json.decode(response.body);
       final result = <DateTime, List<String>>{};
       data.forEach((key, value) {
         final parts = key.split('-');
-        final date = DateTime(int.parse(parts[0]), int.parse(parts[1]), int.parse(parts[2]));
+        final date = DateTime(
+            int.parse(parts[0]), int.parse(parts[1]), int.parse(parts[2]));
         result[date] = (value as List).map((e) => e.toString()).toList();
       });
       return result;
@@ -3071,7 +3423,8 @@ class ApiDataService implements DataService {
 
   @override
   Future<List<DayOffRequest>> getMyDayOffRequests() async {
-    final response = await _get(Uri.parse('${AuthService.baseUrl}/api/day-off-requests/my_requests/'));
+    final response = await _get(
+        Uri.parse('${AuthService.baseUrl}/api/day-off-requests/my_requests/'));
     if (response.statusCode == 200) {
       final List<dynamic> data = json.decode(response.body);
       return data.map((e) => DayOffRequest.fromJson(e)).toList();
@@ -3081,7 +3434,8 @@ class ApiDataService implements DataService {
 
   @override
   Future<int> getPendingDayOffRequestCount() async {
-    final response = await _get(Uri.parse('${AuthService.baseUrl}/api/day-off-requests/pending_count/'));
+    final response = await _get(Uri.parse(
+        '${AuthService.baseUrl}/api/day-off-requests/pending_count/'));
     return _countFrom(response, 'the day-off request count');
   }
 
@@ -3089,7 +3443,8 @@ class ApiDataService implements DataService {
   /// request is filed per day): the server uses it only to word the single
   /// push the managers get for the whole span.
   @override
-  Future<DayOffRequest> requestDayOff({required DateTime date, String? reason, DateTime? rangeEnd}) async {
+  Future<DayOffRequest> requestDayOff(
+      {required DateTime date, String? reason, DateTime? rangeEnd}) async {
     final headers = await _getHeaders();
     String ymd(DateTime d) =>
         '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
@@ -3117,31 +3472,36 @@ class ApiDataService implements DataService {
       headers: headers,
     );
     if (response.statusCode != 204 && response.statusCode != 200) {
-      throw Exception('Failed to cancel day off request: ${response.statusCode}');
+      throw Exception(
+          'Failed to cancel day off request: ${response.statusCode}');
     }
   }
 
   @override
   Future<List<DayOffRequest>> getAllDayOffRequests() async {
-    final response = await _get(Uri.parse('${AuthService.baseUrl}/api/day-off-requests/'));
+    final response =
+        await _get(Uri.parse('${AuthService.baseUrl}/api/day-off-requests/'));
     if (response.statusCode == 200) {
       final List<dynamic> data = json.decode(response.body);
       return data.map((e) => DayOffRequest.fromJson(e)).toList();
     }
-    throw Exception('Failed to load all day off requests: ${response.statusCode}');
+    throw Exception(
+        'Failed to load all day off requests: ${response.statusCode}');
   }
 
   @override
   Future<DayOffRequest> approveDayOffRequest(int requestId) async {
     final headers = await _getHeaders();
     final response = await http.post(
-      Uri.parse('${AuthService.baseUrl}/api/day-off-requests/$requestId/approve/'),
+      Uri.parse(
+          '${AuthService.baseUrl}/api/day-off-requests/$requestId/approve/'),
       headers: headers,
     );
     if (response.statusCode == 200) {
       return DayOffRequest.fromJson(json.decode(response.body));
     }
-    throw Exception('Failed to approve day off request: ${response.statusCode}');
+    throw Exception(
+        'Failed to approve day off request: ${response.statusCode}');
   }
 
   @override
@@ -3161,7 +3521,8 @@ class ApiDataService implements DataService {
 
   @override
   Future<List<IntakeRequest>> getIntakeRequests() async {
-    final response = await _get(Uri.parse('${AuthService.baseUrl}/api/intake-requests/'));
+    final response =
+        await _get(Uri.parse('${AuthService.baseUrl}/api/intake-requests/'));
     if (response.statusCode == 200) {
       final List<dynamic> data = json.decode(response.body);
       return data.map((j) => IntakeRequest.fromJson(j)).toList();
@@ -3171,7 +3532,8 @@ class ApiDataService implements DataService {
 
   @override
   Future<int> getPendingIntakeRequestCount() async {
-    final response = await _get(Uri.parse('${AuthService.baseUrl}/api/intake-requests/pending_count/'));
+    final response = await _get(
+        Uri.parse('${AuthService.baseUrl}/api/intake-requests/pending_count/'));
     return _countFrom(response, 'the booking form count');
   }
 
@@ -3228,7 +3590,11 @@ class ApiDataService implements DataService {
     DateTime? vaccinationDate,
   }) async {
     final mime = _certificateMimeType(filename).split('/');
-    final response = await _multipart('POST', Uri.parse('${AuthService.baseUrl}/api/intake-requests/$requestId/certificate/'), (request) {
+    final response = await _multipart(
+        'POST',
+        Uri.parse(
+            '${AuthService.baseUrl}/api/intake-requests/$requestId/certificate/'),
+        (request) {
       request.fields['dog'] = intakeDogId.toString();
       if (vaccinationDate != null) {
         request.fields['vaccination_date'] = formatApiDate(vaccinationDate)!;
@@ -3260,7 +3626,8 @@ class ApiDataService implements DataService {
   Future<IntakeRequest> approveIntakeRequest(int requestId) async {
     final headers = await _getHeaders();
     final response = await http.post(
-      Uri.parse('${AuthService.baseUrl}/api/intake-requests/$requestId/approve/'),
+      Uri.parse(
+          '${AuthService.baseUrl}/api/intake-requests/$requestId/approve/'),
       headers: headers,
     );
     if (response.statusCode == 200) {
@@ -3270,7 +3637,8 @@ class ApiDataService implements DataService {
   }
 
   @override
-  Future<IntakeRequest> denyIntakeRequest(int requestId, {String? reason}) async {
+  Future<IntakeRequest> denyIntakeRequest(int requestId,
+      {String? reason}) async {
     final headers = await _getHeaders();
     final response = await http.post(
       Uri.parse('${AuthService.baseUrl}/api/intake-requests/$requestId/deny/'),
@@ -3291,7 +3659,8 @@ class ApiDataService implements DataService {
       headers: headers,
     );
     if (response.statusCode != 204) {
-      throw Exception('Failed to withdraw booking form: ${response.statusCode}');
+      throw Exception(
+          'Failed to withdraw booking form: ${response.statusCode}');
     }
   }
 
@@ -3299,7 +3668,8 @@ class ApiDataService implements DataService {
 
   @override
   Future<List<DogLinkRequest>> getDogLinkRequests() async {
-    final response = await _get(Uri.parse('${AuthService.baseUrl}/api/dog-link-requests/'));
+    final response =
+        await _get(Uri.parse('${AuthService.baseUrl}/api/dog-link-requests/'));
     if (response.statusCode == 200) {
       final List<dynamic> data = json.decode(response.body);
       return data.map((j) => DogLinkRequest.fromJson(j)).toList();
@@ -3346,10 +3716,12 @@ class ApiDataService implements DataService {
   }
 
   @override
-  Future<DogLinkRequest> approveDogLinkRequest(int requestId, {required int dogId}) async {
+  Future<DogLinkRequest> approveDogLinkRequest(int requestId,
+      {required int dogId}) async {
     final headers = await _getHeaders();
     final response = await http.post(
-      Uri.parse('${AuthService.baseUrl}/api/dog-link-requests/$requestId/approve/'),
+      Uri.parse(
+          '${AuthService.baseUrl}/api/dog-link-requests/$requestId/approve/'),
       headers: headers,
       body: json.encode({'dog': dogId}),
     );
@@ -3360,10 +3732,12 @@ class ApiDataService implements DataService {
   }
 
   @override
-  Future<DogLinkRequest> denyDogLinkRequest(int requestId, {String? reason}) async {
+  Future<DogLinkRequest> denyDogLinkRequest(int requestId,
+      {String? reason}) async {
     final headers = await _getHeaders();
     final response = await http.post(
-      Uri.parse('${AuthService.baseUrl}/api/dog-link-requests/$requestId/deny/'),
+      Uri.parse(
+          '${AuthService.baseUrl}/api/dog-link-requests/$requestId/deny/'),
       headers: headers,
       body: json.encode({'reason': reason ?? ''}),
     );
@@ -3381,72 +3755,87 @@ class ApiDataService implements DataService {
       headers: headers,
     );
     if (response.statusCode != 204) {
-      throw Exception('Failed to withdraw link request: ${response.statusCode}');
+      throw Exception(
+          'Failed to withdraw link request: ${response.statusCode}');
     }
   }
 
   // --- Dog Profile Change Requests ---
 
   @override
-  Future<List<DogProfileChangeRequest>> getDogProfileChangeRequests({String? status}) async {
+  Future<List<DogProfileChangeRequest>> getDogProfileChangeRequests(
+      {String? status}) async {
     final headers = await _getHeaders();
     var url = '${AuthService.baseUrl}/api/dog-profile-changes/';
     if (status != null) url += '?status=$status';
-    final response = await http.get(Uri.parse(url), headers: headers, timeout: _readTimeout);
+    final response =
+        await http.get(Uri.parse(url), headers: headers, timeout: _readTimeout);
     if (response.statusCode == 200) {
       final List<dynamic> data = json.decode(response.body);
       return data.map((j) => DogProfileChangeRequest.fromJson(j)).toList();
     }
-    throw Exception('Failed to fetch dog profile change requests: ${response.statusCode}');
+    throw Exception(
+        'Failed to fetch dog profile change requests: ${response.statusCode}');
   }
 
   @override
   Future<DogProfileChangeRequest> approveDogProfileChange(int requestId) async {
     final headers = await _getHeaders();
     final response = await http.post(
-      Uri.parse('${AuthService.baseUrl}/api/dog-profile-changes/$requestId/approve/'),
+      Uri.parse(
+          '${AuthService.baseUrl}/api/dog-profile-changes/$requestId/approve/'),
       headers: headers,
     );
     if (response.statusCode == 200) {
       return DogProfileChangeRequest.fromJson(json.decode(response.body));
     }
-    throw Exception('Failed to approve dog profile change: ${response.statusCode}');
+    throw Exception(
+        'Failed to approve dog profile change: ${response.statusCode}');
   }
 
   @override
   Future<DogProfileChangeRequest> rejectDogProfileChange(int requestId) async {
     final headers = await _getHeaders();
     final response = await http.post(
-      Uri.parse('${AuthService.baseUrl}/api/dog-profile-changes/$requestId/reject/'),
+      Uri.parse(
+          '${AuthService.baseUrl}/api/dog-profile-changes/$requestId/reject/'),
       headers: headers,
     );
     if (response.statusCode == 200) {
       return DogProfileChangeRequest.fromJson(json.decode(response.body));
     }
-    throw Exception('Failed to reject dog profile change: ${response.statusCode}');
+    throw Exception(
+        'Failed to reject dog profile change: ${response.statusCode}');
   }
 
   @override
   Future<int> getPendingDogProfileChangeCount() async {
-    final response = await _get(Uri.parse('${AuthService.baseUrl}/api/dog-profile-changes/pending_count/'));
+    final response = await _get(Uri.parse(
+        '${AuthService.baseUrl}/api/dog-profile-changes/pending_count/'));
     return _countFrom(response, 'the profile change count');
   }
 
   @override
   Future<List<StaffPermission>> listStaffPermissions() async {
-    final response = await _get(Uri.parse('${AuthService.baseUrl}/api/profile/list_staff_permissions/'));
+    final response = await _get(Uri.parse(
+        '${AuthService.baseUrl}/api/profile/list_staff_permissions/'));
     if (response.statusCode == 200) {
       final List<dynamic> data = json.decode(response.body);
-      return data.map((e) => StaffPermission.fromJson(e as Map<String, dynamic>)).toList();
+      return data
+          .map((e) => StaffPermission.fromJson(e as Map<String, dynamic>))
+          .toList();
     }
-    throw Exception('Failed to load staff permissions (${response.statusCode})');
+    throw Exception(
+        'Failed to load staff permissions (${response.statusCode})');
   }
 
   @override
-  Future<StaffPermission> updateStaffPermissions(int userId, Map<String, bool> permissions) async {
+  Future<StaffPermission> updateStaffPermissions(
+      int userId, Map<String, bool> permissions) async {
     final headers = await _getHeaders();
     final response = await http.post(
-      Uri.parse('${AuthService.baseUrl}/api/profile/update_staff_permissions/?user_id=$userId'),
+      Uri.parse(
+          '${AuthService.baseUrl}/api/profile/update_staff_permissions/?user_id=$userId'),
       headers: headers,
       body: json.encode(permissions),
     );
@@ -3488,12 +3877,14 @@ class ApiDataService implements DataService {
       fields['mot_due_date'] = motDueDate.toIso8601String().split('T').first;
     }
     if (serviceDueDate != null) {
-      fields['service_due_date'] = serviceDueDate.toIso8601String().split('T').first;
+      fields['service_due_date'] =
+          serviceDueDate.toIso8601String().split('T').first;
     }
     if (taxDueDate != null) {
       fields['tax_due_date'] = taxDueDate.toIso8601String().split('T').first;
     }
-    if (maintenanceNotes != null) fields['maintenance_notes'] = maintenanceNotes;
+    if (maintenanceNotes != null)
+      fields['maintenance_notes'] = maintenanceNotes;
   }
 
   Future<Vehicle> _sendVehicleRequest(
@@ -3511,7 +3902,8 @@ class ApiDataService implements DataService {
           'image',
           imageBytes,
           filename: filename,
-          contentType: http_parser.MediaType('image', filename.endsWith('.png') ? 'png' : 'jpeg'),
+          contentType: http_parser.MediaType(
+              'image', filename.endsWith('.png') ? 'png' : 'jpeg'),
         ));
       }
     });
@@ -3523,17 +3915,21 @@ class ApiDataService implements DataService {
 
   @override
   Future<List<Vehicle>> getVehicles() async {
-    final response = await _get(Uri.parse('${AuthService.baseUrl}/api/vehicles/'));
+    final response =
+        await _get(Uri.parse('${AuthService.baseUrl}/api/vehicles/'));
     if (response.statusCode == 200) {
       final List<dynamic> data = json.decode(response.body);
-      return data.map((e) => Vehicle.fromJson(e as Map<String, dynamic>)).toList();
+      return data
+          .map((e) => Vehicle.fromJson(e as Map<String, dynamic>))
+          .toList();
     }
     throw Exception('Failed to load vehicles: ${response.statusCode}');
   }
 
   @override
   Future<Vehicle> getVehicle(int id) async {
-    final response = await _get(Uri.parse('${AuthService.baseUrl}/api/vehicles/$id/'));
+    final response =
+        await _get(Uri.parse('${AuthService.baseUrl}/api/vehicles/$id/'));
     if (response.statusCode == 200) {
       return Vehicle.fromJson(json.decode(response.body));
     }
@@ -3616,13 +4012,16 @@ class ApiDataService implements DataService {
   }
 
   @override
-  Future<Vehicle> updateVehicleRouting(int id, {int? dogCapacity, int? usualDriverId}) async {
+  Future<Vehicle> updateVehicleRouting(int id,
+      {int? dogCapacity, int? usualDriverId}) async {
     final response = await http.patch(
       Uri.parse('${AuthService.baseUrl}/api/vehicles/$id/'),
       headers: await _getHeaders(),
-      body: json.encode({'dog_capacity': dogCapacity, 'usual_driver': usualDriverId}),
+      body: json
+          .encode({'dog_capacity': dogCapacity, 'usual_driver': usualDriverId}),
     );
-    if (response.statusCode != 200) throw Exception('Failed to save vehicle: ${response.body}');
+    if (response.statusCode != 200)
+      throw Exception('Failed to save vehicle: ${response.body}');
     return Vehicle.fromJson(json.decode(response.body));
   }
 
@@ -3639,49 +4038,59 @@ class ApiDataService implements DataService {
   }
 
   @override
-  Future<List<VehicleMaintenanceRecord>> getVehicleHistory(int vehicleId) async {
-    final response = await _get(Uri.parse('${AuthService.baseUrl}/api/vehicles/$vehicleId/history/'));
+  Future<List<VehicleMaintenanceRecord>> getVehicleHistory(
+      int vehicleId) async {
+    final response = await _get(
+        Uri.parse('${AuthService.baseUrl}/api/vehicles/$vehicleId/history/'));
     if (response.statusCode == 200) {
       final List<dynamic> data = json.decode(response.body);
       return data
-          .map((e) => VehicleMaintenanceRecord.fromJson(e as Map<String, dynamic>))
+          .map((e) =>
+              VehicleMaintenanceRecord.fromJson(e as Map<String, dynamic>))
           .toList();
     }
     throw Exception('Failed to load vehicle history: ${response.statusCode}');
   }
 
   @override
-  Future<List<VehicleDefect>> getVehicleDefects({int? vehicleId, String? status}) async {
+  Future<List<VehicleDefect>> getVehicleDefects(
+      {int? vehicleId, String? status}) async {
     final headers = await _getHeaders();
     final params = <String, String>{};
     if (vehicleId != null) params['vehicle'] = vehicleId.toString();
     if (status != null) params['status'] = status;
     final uri = Uri.parse('${AuthService.baseUrl}/api/vehicle-defects/')
         .replace(queryParameters: params.isNotEmpty ? params : null);
-    final response = await http.get(uri, headers: headers, timeout: _readTimeout);
+    final response =
+        await http.get(uri, headers: headers, timeout: _readTimeout);
     if (response.statusCode == 200) {
       final List<dynamic> data = json.decode(response.body);
-      return data.map((e) => VehicleDefect.fromJson(e as Map<String, dynamic>)).toList();
+      return data
+          .map((e) => VehicleDefect.fromJson(e as Map<String, dynamic>))
+          .toList();
     }
     throw Exception('Failed to load defects: ${response.statusCode}');
   }
 
   @override
   Future<VehicleDefect> getVehicleDefect(int id) async {
-    final response = await _get(Uri.parse('${AuthService.baseUrl}/api/vehicle-defects/$id/'));
+    final response = await _get(
+        Uri.parse('${AuthService.baseUrl}/api/vehicle-defects/$id/'));
     if (response.statusCode == 200) {
       return VehicleDefect.fromJson(json.decode(response.body));
     }
     throw Exception('Failed to load defect: ${response.statusCode}');
   }
 
-  void _addDefectImages(http.MultipartRequest request, List<(Uint8List, String)> images) {
+  void _addDefectImages(
+      http.MultipartRequest request, List<(Uint8List, String)> images) {
     for (final (bytes, name) in images) {
       request.files.add(http.chunkedMultipartFile(
         'images',
         bytes,
         filename: name,
-        contentType: http_parser.MediaType('image', name.endsWith('.png') ? 'png' : 'jpeg'),
+        contentType: http_parser.MediaType(
+            'image', name.endsWith('.png') ? 'png' : 'jpeg'),
       ));
     }
   }
@@ -3694,7 +4103,9 @@ class ApiDataService implements DataService {
     String? severity,
     List<(Uint8List, String)> images = const [],
   }) async {
-    final response = await _multipart('POST', Uri.parse('${AuthService.baseUrl}/api/vehicle-defects/'), (request) {
+    final response = await _multipart(
+        'POST', Uri.parse('${AuthService.baseUrl}/api/vehicle-defects/'),
+        (request) {
       request.fields['vehicle'] = vehicleId.toString();
       request.fields['title'] = title;
       if (description != null) request.fields['description'] = description;
@@ -3708,8 +4119,13 @@ class ApiDataService implements DataService {
   }
 
   @override
-  Future<VehicleDefect> addDefectImages(int defectId, List<(Uint8List, String)> images) async {
-    final response = await _multipart('POST', Uri.parse('${AuthService.baseUrl}/api/vehicle-defects/$defectId/add_images/'), (request) {
+  Future<VehicleDefect> addDefectImages(
+      int defectId, List<(Uint8List, String)> images) async {
+    final response = await _multipart(
+        'POST',
+        Uri.parse(
+            '${AuthService.baseUrl}/api/vehicle-defects/$defectId/add_images/'),
+        (request) {
       _addDefectImages(request, images);
     });
     if (response.statusCode == 200) {
@@ -3722,7 +4138,8 @@ class ApiDataService implements DataService {
   Future<VehicleDefect> changeDefectStatus(int defectId, String status) async {
     final headers = await _getHeaders();
     final response = await http.post(
-      Uri.parse('${AuthService.baseUrl}/api/vehicle-defects/$defectId/change_status/'),
+      Uri.parse(
+          '${AuthService.baseUrl}/api/vehicle-defects/$defectId/change_status/'),
       headers: headers,
       body: json.encode({'status': status}),
     );
@@ -3733,10 +4150,12 @@ class ApiDataService implements DataService {
   }
 
   @override
-  Future<VehicleDefect> addVehicleDefectComment(int defectId, String text) async {
+  Future<VehicleDefect> addVehicleDefectComment(
+      int defectId, String text) async {
     final headers = await _getHeaders();
     final response = await http.post(
-      Uri.parse('${AuthService.baseUrl}/api/vehicle-defects/$defectId/comment/'),
+      Uri.parse(
+          '${AuthService.baseUrl}/api/vehicle-defects/$defectId/comment/'),
       headers: headers,
       body: json.encode({'text': text}),
     );
@@ -3748,7 +4167,8 @@ class ApiDataService implements DataService {
 
   @override
   Future<int> getUnresolvedVehicleDefectCount() async {
-    final response = await _get(Uri.parse('${AuthService.baseUrl}/api/vehicle-defects/unresolved_count/'));
+    final response = await _get(Uri.parse(
+        '${AuthService.baseUrl}/api/vehicle-defects/unresolved_count/'));
     return _countFrom(response, 'the vehicle defect count');
   }
 
@@ -3761,17 +4181,21 @@ class ApiDataService implements DataService {
     if (status != null) params['status'] = status;
     final uri = Uri.parse('${AuthService.baseUrl}/api/facility-defects/')
         .replace(queryParameters: params.isNotEmpty ? params : null);
-    final response = await http.get(uri, headers: headers, timeout: _readTimeout);
+    final response =
+        await http.get(uri, headers: headers, timeout: _readTimeout);
     if (response.statusCode == 200) {
       final List<dynamic> data = json.decode(response.body);
-      return data.map((e) => FacilityDefect.fromJson(e as Map<String, dynamic>)).toList();
+      return data
+          .map((e) => FacilityDefect.fromJson(e as Map<String, dynamic>))
+          .toList();
     }
     throw Exception('Failed to load defects: ${response.statusCode}');
   }
 
   @override
   Future<FacilityDefect> getFacilityDefect(int id) async {
-    final response = await _get(Uri.parse('${AuthService.baseUrl}/api/facility-defects/$id/'));
+    final response = await _get(
+        Uri.parse('${AuthService.baseUrl}/api/facility-defects/$id/'));
     if (response.statusCode == 200) {
       return FacilityDefect.fromJson(json.decode(response.body));
     }
@@ -3786,7 +4210,9 @@ class ApiDataService implements DataService {
     String? severity,
     List<(Uint8List, String)> images = const [],
   }) async {
-    final response = await _multipart('POST', Uri.parse('${AuthService.baseUrl}/api/facility-defects/'), (request) {
+    final response = await _multipart(
+        'POST', Uri.parse('${AuthService.baseUrl}/api/facility-defects/'),
+        (request) {
       request.fields['title'] = title;
       if (location != null) request.fields['location'] = location;
       if (description != null) request.fields['description'] = description;
@@ -3800,8 +4226,13 @@ class ApiDataService implements DataService {
   }
 
   @override
-  Future<FacilityDefect> addFacilityDefectImages(int defectId, List<(Uint8List, String)> images) async {
-    final response = await _multipart('POST', Uri.parse('${AuthService.baseUrl}/api/facility-defects/$defectId/add_images/'), (request) {
+  Future<FacilityDefect> addFacilityDefectImages(
+      int defectId, List<(Uint8List, String)> images) async {
+    final response = await _multipart(
+        'POST',
+        Uri.parse(
+            '${AuthService.baseUrl}/api/facility-defects/$defectId/add_images/'),
+        (request) {
       _addDefectImages(request, images);
     });
     if (response.statusCode == 200) {
@@ -3811,10 +4242,12 @@ class ApiDataService implements DataService {
   }
 
   @override
-  Future<FacilityDefect> changeFacilityDefectStatus(int defectId, String status) async {
+  Future<FacilityDefect> changeFacilityDefectStatus(
+      int defectId, String status) async {
     final headers = await _getHeaders();
     final response = await http.post(
-      Uri.parse('${AuthService.baseUrl}/api/facility-defects/$defectId/change_status/'),
+      Uri.parse(
+          '${AuthService.baseUrl}/api/facility-defects/$defectId/change_status/'),
       headers: headers,
       body: json.encode({'status': status}),
     );
@@ -3825,10 +4258,12 @@ class ApiDataService implements DataService {
   }
 
   @override
-  Future<FacilityDefect> addFacilityDefectComment(int defectId, String text) async {
+  Future<FacilityDefect> addFacilityDefectComment(
+      int defectId, String text) async {
     final headers = await _getHeaders();
     final response = await http.post(
-      Uri.parse('${AuthService.baseUrl}/api/facility-defects/$defectId/comment/'),
+      Uri.parse(
+          '${AuthService.baseUrl}/api/facility-defects/$defectId/comment/'),
       headers: headers,
       body: json.encode({'text': text}),
     );
@@ -3840,7 +4275,8 @@ class ApiDataService implements DataService {
 
   @override
   Future<int> getUnresolvedFacilityDefectCount() async {
-    final response = await _get(Uri.parse('${AuthService.baseUrl}/api/facility-defects/unresolved_count/'));
+    final response = await _get(Uri.parse(
+        '${AuthService.baseUrl}/api/facility-defects/unresolved_count/'));
     return _countFrom(response, 'the facility defect count');
   }
 
@@ -3849,7 +4285,8 @@ class ApiDataService implements DataService {
   /// Attaches picked files to an incident request. Photos and video both go in
   /// the same `media` field — the server sorts out which is which from the
   /// filename and stores video as-is with a first-frame thumbnail.
-  void _addIncidentMediaFiles(http.MultipartRequest request, List<(Uint8List, String)> media) {
+  void _addIncidentMediaFiles(
+      http.MultipartRequest request, List<(Uint8List, String)> media) {
     for (final (bytes, name) in media) {
       final isVideo = _isVideoFileName(name);
       MediaLimits.check(bytes: bytes.length, isVideo: isVideo, fileName: name);
@@ -3858,8 +4295,10 @@ class ApiDataService implements DataService {
         bytes,
         filename: name,
         contentType: isVideo
-            ? http_parser.MediaType('video', name.toLowerCase().endsWith('.mov') ? 'quicktime' : 'mp4')
-            : http_parser.MediaType('image', name.toLowerCase().endsWith('.png') ? 'png' : 'jpeg'),
+            ? http_parser.MediaType('video',
+                name.toLowerCase().endsWith('.mov') ? 'quicktime' : 'mp4')
+            : http_parser.MediaType(
+                'image', name.toLowerCase().endsWith('.png') ? 'png' : 'jpeg'),
       ));
     }
   }
@@ -3894,25 +4333,34 @@ class ApiDataService implements DataService {
         throw Exception('Failed to load change log: ${response.statusCode}');
       }
       final List<dynamic> data = json.decode(response.body);
-      return data.map((e) => DogChangeLog.fromJson(e as Map<String, dynamic>)).toList();
+      return data
+          .map((e) => DogChangeLog.fromJson(e as Map<String, dynamic>))
+          .toList();
     }
     // _fetchAllPages keeps the filter params while adding the page ones.
     final rows = await _fetchAllPages(uri);
-    return rows.map((e) => DogChangeLog.fromJson(e as Map<String, dynamic>)).toList();
+    return rows
+        .map((e) => DogChangeLog.fromJson(e as Map<String, dynamic>))
+        .toList();
   }
 
   @override
   Future<List<DogChangeActor>> getDogChangeLogActors() async {
-    final response = await _get(Uri.parse('${AuthService.baseUrl}/api/dog-change-logs/actors/'));
+    final response = await _get(
+        Uri.parse('${AuthService.baseUrl}/api/dog-change-logs/actors/'));
     if (response.statusCode != 200) {
-      throw Exception('Failed to load change log actors: ${response.statusCode}');
+      throw Exception(
+          'Failed to load change log actors: ${response.statusCode}');
     }
     final List<dynamic> data = json.decode(response.body);
-    return data.map((e) => DogChangeActor.fromJson(e as Map<String, dynamic>)).toList();
+    return data
+        .map((e) => DogChangeActor.fromJson(e as Map<String, dynamic>))
+        .toList();
   }
 
   @override
-  Future<List<Incident>> getIncidents({String? dogId, String? status, bool openOnly = false}) async {
+  Future<List<Incident>> getIncidents(
+      {String? dogId, String? status, bool openOnly = false}) async {
     final params = <String, String>{};
     if (dogId != null) params['dog'] = dogId;
     if (status != null) params['status'] = status;
@@ -3922,14 +4370,17 @@ class ApiDataService implements DataService {
     final response = await _get(uri);
     if (response.statusCode == 200) {
       final List<dynamic> data = json.decode(response.body);
-      return data.map((e) => Incident.fromJson(e as Map<String, dynamic>)).toList();
+      return data
+          .map((e) => Incident.fromJson(e as Map<String, dynamic>))
+          .toList();
     }
     throw Exception('Failed to load incidents: ${response.statusCode}');
   }
 
   @override
   Future<Incident> getIncident(int id) async {
-    final response = await _get(Uri.parse('${AuthService.baseUrl}/api/incidents/$id/'));
+    final response =
+        await _get(Uri.parse('${AuthService.baseUrl}/api/incidents/$id/'));
     if (response.statusCode == 200) {
       return Incident.fromJson(json.decode(response.body));
     }
@@ -3952,14 +4403,16 @@ class ApiDataService implements DataService {
     List<int> staffPresentIds = const [],
     List<(Uint8List, String)> media = const [],
   }) async {
-    final response = await _multipart('POST', Uri.parse('${AuthService.baseUrl}/api/incidents/'), (request) {
+    final response = await _multipart(
+        'POST', Uri.parse('${AuthService.baseUrl}/api/incidents/'), (request) {
       request.fields['title'] = title;
       request.fields['incident_type'] = incidentType;
       request.fields['severity'] = severity;
       request.fields['occurred_at'] = occurredAt.toUtc().toIso8601String();
       // Multipart can't nest, so the per-dog role/injuries ride along as JSON in
       // a single field — the server accepts that or plain ids.
-      request.fields['dog_entries'] = json.encode(dogs.map((d) => d.toJson()).toList());
+      request.fields['dog_entries'] =
+          json.encode(dogs.map((d) => d.toJson()).toList());
       if (location != null) request.fields['location'] = location;
       if (description != null) request.fields['description'] = description;
       if (injuries != null) request.fields['injuries'] = injuries;
@@ -3978,8 +4431,13 @@ class ApiDataService implements DataService {
   }
 
   @override
-  Future<Incident> addIncidentMedia(int incidentId, List<(Uint8List, String)> media) async {
-    final response = await _multipart('POST', Uri.parse('${AuthService.baseUrl}/api/incidents/$incidentId/add_media/'), (request) {
+  Future<Incident> addIncidentMedia(
+      int incidentId, List<(Uint8List, String)> media) async {
+    final response = await _multipart(
+        'POST',
+        Uri.parse(
+            '${AuthService.baseUrl}/api/incidents/$incidentId/add_media/'),
+        (request) {
       _addIncidentMediaFiles(request, media);
     });
     if (response.statusCode == 200) {
@@ -3989,10 +4447,12 @@ class ApiDataService implements DataService {
   }
 
   @override
-  Future<Incident> changeIncidentStatus(int incidentId, String status, {String? resolutionNotes}) async {
+  Future<Incident> changeIncidentStatus(int incidentId, String status,
+      {String? resolutionNotes}) async {
     final headers = await _getHeaders();
     final response = await http.post(
-      Uri.parse('${AuthService.baseUrl}/api/incidents/$incidentId/change_status/'),
+      Uri.parse(
+          '${AuthService.baseUrl}/api/incidents/$incidentId/change_status/'),
       headers: headers,
       body: json.encode({
         'status': status,
@@ -4020,12 +4480,15 @@ class ApiDataService implements DataService {
   }
 
   @override
-  Future<Incident> setIncidentOwnerNotified(int incidentId, String dogId, bool notified) async {
+  Future<Incident> setIncidentOwnerNotified(
+      int incidentId, String dogId, bool notified) async {
     final headers = await _getHeaders();
     final response = await http.post(
-      Uri.parse('${AuthService.baseUrl}/api/incidents/$incidentId/owner_notified/'),
+      Uri.parse(
+          '${AuthService.baseUrl}/api/incidents/$incidentId/owner_notified/'),
       headers: headers,
-      body: json.encode({'dog': int.tryParse(dogId) ?? dogId, 'notified': notified}),
+      body: json
+          .encode({'dog': int.tryParse(dogId) ?? dogId, 'notified': notified}),
     );
     if (response.statusCode == 200) {
       return Incident.fromJson(json.decode(response.body));
@@ -4035,7 +4498,8 @@ class ApiDataService implements DataService {
 
   @override
   Future<int> getOpenIncidentCount() async {
-    final response = await _get(Uri.parse('${AuthService.baseUrl}/api/incidents/open_count/'));
+    final response = await _get(
+        Uri.parse('${AuthService.baseUrl}/api/incidents/open_count/'));
     return _countFrom(response, 'the open incident count');
   }
   // ---------------------------------------------------------------------
@@ -4054,7 +4518,8 @@ class ApiDataService implements DataService {
   }
 
   @override
-  Future<List<Invoice>> getInvoices({int? year, int? month, String? status, int? customerId}) async {
+  Future<List<Invoice>> getInvoices(
+      {int? year, int? month, String? status, int? customerId}) async {
     final headers = await _getHeaders();
     final params = <String, String>{
       if (year != null) 'year': '$year',
@@ -4064,24 +4529,29 @@ class ApiDataService implements DataService {
     };
     final uri = Uri.parse('${AuthService.baseUrl}/api/invoices/')
         .replace(queryParameters: params.isEmpty ? null : params);
-    final response = await http.get(uri, headers: headers, timeout: _readTimeout);
+    final response =
+        await http.get(uri, headers: headers, timeout: _readTimeout);
     if (response.statusCode == 200) {
       final List<dynamic> data = json.decode(response.body);
-      return data.map((e) => Invoice.fromJson(e as Map<String, dynamic>)).toList();
+      return data
+          .map((e) => Invoice.fromJson(e as Map<String, dynamic>))
+          .toList();
     }
     throw Exception(_invoiceError(response, 'Failed to load invoices'));
   }
 
   @override
   Future<Invoice> getInvoice(int id) async {
-    final response = await _get(Uri.parse('${AuthService.baseUrl}/api/invoices/$id/'));
+    final response =
+        await _get(Uri.parse('${AuthService.baseUrl}/api/invoices/$id/'));
     if (response.statusCode == 200) {
       return Invoice.fromJson(json.decode(response.body));
     }
     throw Exception(_invoiceError(response, 'Failed to load invoice'));
   }
 
-  Future<Invoice> _invoiceAction(int id, String actionPath, [Map<String, dynamic>? body]) async {
+  Future<Invoice> _invoiceAction(int id, String actionPath,
+      [Map<String, dynamic>? body]) async {
     final headers = await _getHeaders();
     final response = await http.post(
       Uri.parse('${AuthService.baseUrl}/api/invoices/$id/$actionPath/'),
@@ -4095,7 +4565,8 @@ class ApiDataService implements DataService {
   }
 
   @override
-  Future<InvoiceGenerationResult> generateInvoices(int year, int month, {int? customerId, int? dogId}) async {
+  Future<InvoiceGenerationResult> generateInvoices(int year, int month,
+      {int? customerId, int? dogId}) async {
     final headers = await _getHeaders();
     final response = await http.post(
       Uri.parse('${AuthService.baseUrl}/api/invoices/generate/'),
@@ -4114,7 +4585,8 @@ class ApiDataService implements DataService {
         skipped: data['skipped'] as int,
         manual: (data['manual'] ?? 0) as int,
         inXero: (data['in_xero'] ?? 0) as int,
-        invoiceIds: ((data['invoices'] as List<dynamic>?) ?? const []).cast<int>(),
+        invoiceIds:
+            ((data['invoices'] as List<dynamic>?) ?? const []).cast<int>(),
       );
     }
     throw Exception(_invoiceError(response, 'Failed to generate invoices'));
@@ -4141,11 +4613,16 @@ class ApiDataService implements DataService {
   Future<Invoice> regenerateInvoice(int id) => _invoiceAction(id, 'regenerate');
 
   @override
-  Future<Invoice> recordInvoicePayment(int id, {required double amount, required String method, DateTime? paymentDate, String? notes}) {
+  Future<Invoice> recordInvoicePayment(int id,
+      {required double amount,
+      required String method,
+      DateTime? paymentDate,
+      String? notes}) {
     return _invoiceAction(id, 'record_payment', {
       'amount': amount.toStringAsFixed(2),
       'method': method,
-      if (paymentDate != null) 'payment_date': paymentDate.toIso8601String().split('T').first,
+      if (paymentDate != null)
+        'payment_date': paymentDate.toIso8601String().split('T').first,
       if (notes != null && notes.isNotEmpty) 'notes': notes,
     });
   }
@@ -4154,7 +4631,8 @@ class ApiDataService implements DataService {
   Future<Invoice> voidInvoice(int id) => _invoiceAction(id, 'void');
 
   @override
-  Future<Invoice> addInvoiceLine(int id, {required String description, required double amount}) {
+  Future<Invoice> addInvoiceLine(int id,
+      {required String description, required double amount}) {
     return _invoiceAction(id, 'add_line', {
       'description': description,
       'amount': amount.toStringAsFixed(2),
@@ -4166,7 +4644,8 @@ class ApiDataService implements DataService {
       _invoiceAction(id, 'remove_line', {'line_id': lineId});
 
   @override
-  Future<Invoice> pushInvoiceToXero(int id) => _invoiceAction(id, 'push_to_xero');
+  Future<Invoice> pushInvoiceToXero(int id) =>
+      _invoiceAction(id, 'push_to_xero');
 
   @override
   Future<Map<String, dynamic>> syncXeroInvoices() async {
@@ -4184,7 +4663,8 @@ class ApiDataService implements DataService {
 
   @override
   Future<String> getInvoicePayUrl(int id) async {
-    final response = await _get(Uri.parse('${AuthService.baseUrl}/api/invoices/$id/pay_url/'));
+    final response = await _get(
+        Uri.parse('${AuthService.baseUrl}/api/invoices/$id/pay_url/'));
     if (response.statusCode == 200) {
       return json.decode(response.body)['url'] as String;
     }
@@ -4193,7 +4673,8 @@ class ApiDataService implements DataService {
 
   @override
   Future<BillingSettings> getBillingSettings() async {
-    final response = await _get(Uri.parse('${AuthService.baseUrl}/api/billing-settings/'));
+    final response =
+        await _get(Uri.parse('${AuthService.baseUrl}/api/billing-settings/'));
     if (response.statusCode == 200) {
       return BillingSettings.fromJson(json.decode(response.body));
     }
@@ -4201,18 +4682,30 @@ class ApiDataService implements DataService {
   }
 
   @override
-  Future<BillingSettings> updateBillingSettings({double? dayCarePrice, double? boardingPricePerNight, double? ownerTransportDiscount, double? dayCarePrice1Day, double? dayCarePrice2To4Days, double? dayCarePrice5Days}) async {
+  Future<BillingSettings> updateBillingSettings(
+      {double? dayCarePrice,
+      double? boardingPricePerNight,
+      double? ownerTransportDiscount,
+      double? dayCarePrice1Day,
+      double? dayCarePrice2To4Days,
+      double? dayCarePrice5Days}) async {
     final headers = await _getHeaders();
     final response = await http.patch(
       Uri.parse('${AuthService.baseUrl}/api/billing-settings/'),
       headers: headers,
       body: json.encode({
-        if (dayCarePrice != null) 'day_care_price': dayCarePrice.toStringAsFixed(2),
-        if (dayCarePrice1Day != null) 'day_care_price_1_day': dayCarePrice1Day.toStringAsFixed(2),
-        if (dayCarePrice2To4Days != null) 'day_care_price_2_to_4_days': dayCarePrice2To4Days.toStringAsFixed(2),
-        if (dayCarePrice5Days != null) 'day_care_price_5_days': dayCarePrice5Days.toStringAsFixed(2),
-        if (boardingPricePerNight != null) 'boarding_price_per_night': boardingPricePerNight.toStringAsFixed(2),
-        if (ownerTransportDiscount != null) 'owner_transport_discount': ownerTransportDiscount.toStringAsFixed(2),
+        if (dayCarePrice != null)
+          'day_care_price': dayCarePrice.toStringAsFixed(2),
+        if (dayCarePrice1Day != null)
+          'day_care_price_1_day': dayCarePrice1Day.toStringAsFixed(2),
+        if (dayCarePrice2To4Days != null)
+          'day_care_price_2_to_4_days': dayCarePrice2To4Days.toStringAsFixed(2),
+        if (dayCarePrice5Days != null)
+          'day_care_price_5_days': dayCarePrice5Days.toStringAsFixed(2),
+        if (boardingPricePerNight != null)
+          'boarding_price_per_night': boardingPricePerNight.toStringAsFixed(2),
+        if (ownerTransportDiscount != null)
+          'owner_transport_discount': ownerTransportDiscount.toStringAsFixed(2),
       }),
     );
     if (response.statusCode == 200) {
@@ -4223,16 +4716,22 @@ class ApiDataService implements DataService {
 
   @override
   Future<List<CustomerRate>> getCustomerRates() async {
-    final response = await _get(Uri.parse('${AuthService.baseUrl}/api/customer-rates/'));
+    final response =
+        await _get(Uri.parse('${AuthService.baseUrl}/api/customer-rates/'));
     if (response.statusCode == 200) {
       final List<dynamic> data = json.decode(response.body);
-      return data.map((e) => CustomerRate.fromJson(e as Map<String, dynamic>)).toList();
+      return data
+          .map((e) => CustomerRate.fromJson(e as Map<String, dynamic>))
+          .toList();
     }
     throw Exception(_invoiceError(response, 'Failed to load customer rates'));
   }
 
   @override
-  Future<CustomerRate> updateCustomerRates(int userId, {required double? daycareRate, required double? boardingRate, String? billingMode}) async {
+  Future<CustomerRate> updateCustomerRates(int userId,
+      {required double? daycareRate,
+      required double? boardingRate,
+      String? billingMode}) async {
     final headers = await _getHeaders();
     final response = await http.post(
       Uri.parse('${AuthService.baseUrl}/api/customer-rates/?user_id=$userId'),
@@ -4251,11 +4750,13 @@ class ApiDataService implements DataService {
 
   @override
   Future<XeroContactMatches> getXeroContactMatches() async {
-    final response = await _get(Uri.parse('${AuthService.baseUrl}/api/xero/contact-matches/'));
+    final response = await _get(
+        Uri.parse('${AuthService.baseUrl}/api/xero/contact-matches/'));
     if (response.statusCode == 200) {
       return XeroContactMatches.fromJson(json.decode(response.body));
     }
-    throw Exception(_invoiceError(response, 'Failed to load Xero contact matches'));
+    throw Exception(
+        _invoiceError(response, 'Failed to load Xero contact matches'));
   }
 
   @override
@@ -4274,7 +4775,8 @@ class ApiDataService implements DataService {
 
   @override
   Future<List<XeroContact>> searchXeroContacts(String query) async {
-    final response = await _get(Uri.parse('${AuthService.baseUrl}/api/xero/contacts/?q=${Uri.encodeQueryComponent(query)}'));
+    final response = await _get(Uri.parse(
+        '${AuthService.baseUrl}/api/xero/contacts/?q=${Uri.encodeQueryComponent(query)}'));
     if (response.statusCode == 200) {
       final data = json.decode(response.body);
       return (data['contacts'] as List<dynamic>)
@@ -4293,7 +4795,8 @@ class ApiDataService implements DataService {
     };
     final uri = Uri.parse('${AuthService.baseUrl}/api/invoices/summary/')
         .replace(queryParameters: params.isEmpty ? null : params);
-    final response = await http.get(uri, headers: headers, timeout: _readTimeout);
+    final response =
+        await http.get(uri, headers: headers, timeout: _readTimeout);
     if (response.statusCode == 200) {
       return InvoiceSummary.fromJson(json.decode(response.body));
     }
@@ -4305,17 +4808,20 @@ class ApiDataService implements DataService {
   String _staffHrError(dynamic response, String fallback) {
     try {
       final data = json.decode(response.body);
-      if (data is Map && data['detail'] != null) return data['detail'].toString();
+      if (data is Map && data['detail'] != null)
+        return data['detail'].toString();
     } catch (_) {}
     return '$fallback: ${response.statusCode}';
   }
 
   Uri _staffHrUri(String path, {int? staffId}) =>
       Uri.parse('${AuthService.baseUrl}$path').replace(
-          queryParameters: staffId != null ? {'staff_member': '$staffId'} : null);
+          queryParameters:
+              staffId != null ? {'staff_member': '$staffId'} : null);
 
-  Future<List<T>> _staffHrList<T>(String path,
-      T Function(Map<String, dynamic>) fromJson, {int? staffId}) async {
+  Future<List<T>> _staffHrList<T>(
+      String path, T Function(Map<String, dynamic>) fromJson,
+      {int? staffId}) async {
     final response = await _get(_staffHrUri(path, staffId: staffId));
     if (response.statusCode == 200) {
       final List<dynamic> data = json.decode(response.body);
@@ -4324,8 +4830,11 @@ class ApiDataService implements DataService {
     throw Exception(_staffHrError(response, 'Failed to load $path'));
   }
 
-  Future<T> _staffHrWrite<T>(String method, String path,
-      Map<String, dynamic>? body, T Function(Map<String, dynamic>) fromJson) async {
+  Future<T> _staffHrWrite<T>(
+      String method,
+      String path,
+      Map<String, dynamic>? body,
+      T Function(Map<String, dynamic>) fromJson) async {
     final headers = await _getHeaders();
     final uri = Uri.parse('${AuthService.baseUrl}$path');
     final encoded = body != null ? json.encode(body) : null;
@@ -4340,7 +4849,8 @@ class ApiDataService implements DataService {
 
   Future<void> _staffHrDelete(String path) async {
     final headers = await _getHeaders();
-    final response = await http.delete(Uri.parse('${AuthService.baseUrl}$path'), headers: headers);
+    final response = await http.delete(Uri.parse('${AuthService.baseUrl}$path'),
+        headers: headers);
     if (response.statusCode != 204 && response.statusCode != 200) {
       throw Exception(_staffHrError(response, 'Failed to delete'));
     }
@@ -4352,7 +4862,8 @@ class ApiDataService implements DataService {
 
   @override
   Future<StaffHrRecord> getStaffHrRecord(int staffId) async {
-    final response = await _get(_staffHrUri('/api/staff-hr/for_staff/', staffId: staffId));
+    final response =
+        await _get(_staffHrUri('/api/staff-hr/for_staff/', staffId: staffId));
     if (response.statusCode == 200) {
       return StaffHrRecord.fromJson(json.decode(response.body));
     }
@@ -4360,113 +4871,149 @@ class ApiDataService implements DataService {
   }
 
   @override
-  Future<StaffHrRecord> updateStaffHrRecord(int recordId, Map<String, dynamic> fields) =>
-      _staffHrWrite('PATCH', '/api/staff-hr/$recordId/', fields, StaffHrRecord.fromJson);
+  Future<StaffHrRecord> updateStaffHrRecord(
+          int recordId, Map<String, dynamic> fields) =>
+      _staffHrWrite(
+          'PATCH', '/api/staff-hr/$recordId/', fields, StaffHrRecord.fromJson);
 
   @override
   Future<List<StaffPayRate>> getStaffPayRates(int staffId) =>
-      _staffHrList('/api/staff-pay-rates/', StaffPayRate.fromJson, staffId: staffId);
+      _staffHrList('/api/staff-pay-rates/', StaffPayRate.fromJson,
+          staffId: staffId);
 
   @override
   Future<StaffPayRate> createStaffPayRate(Map<String, dynamic> fields) =>
-      _staffHrWrite('POST', '/api/staff-pay-rates/', fields, StaffPayRate.fromJson);
+      _staffHrWrite(
+          'POST', '/api/staff-pay-rates/', fields, StaffPayRate.fromJson);
 
   @override
-  Future<void> deleteStaffPayRate(int id) => _staffHrDelete('/api/staff-pay-rates/$id/');
+  Future<void> deleteStaffPayRate(int id) =>
+      _staffHrDelete('/api/staff-pay-rates/$id/');
 
   @override
   Future<List<StaffMeeting>> getStaffMeetings({int? staffId}) =>
-      _staffHrList('/api/staff-meetings/', StaffMeeting.fromJson, staffId: staffId);
+      _staffHrList('/api/staff-meetings/', StaffMeeting.fromJson,
+          staffId: staffId);
 
   @override
   Future<StaffMeeting> createStaffMeeting(Map<String, dynamic> fields) =>
-      _staffHrWrite('POST', '/api/staff-meetings/', fields, StaffMeeting.fromJson);
+      _staffHrWrite(
+          'POST', '/api/staff-meetings/', fields, StaffMeeting.fromJson);
 
   @override
-  Future<StaffMeeting> updateStaffMeeting(int id, Map<String, dynamic> fields) =>
-      _staffHrWrite('PATCH', '/api/staff-meetings/$id/', fields, StaffMeeting.fromJson);
+  Future<StaffMeeting> updateStaffMeeting(
+          int id, Map<String, dynamic> fields) =>
+      _staffHrWrite(
+          'PATCH', '/api/staff-meetings/$id/', fields, StaffMeeting.fromJson);
 
   @override
-  Future<void> deleteStaffMeeting(int id) => _staffHrDelete('/api/staff-meetings/$id/');
+  Future<void> deleteStaffMeeting(int id) =>
+      _staffHrDelete('/api/staff-meetings/$id/');
 
   @override
   Future<List<StaffAppraisal>> getStaffAppraisals({int? staffId}) =>
-      _staffHrList('/api/staff-appraisals/', StaffAppraisal.fromJson, staffId: staffId);
+      _staffHrList('/api/staff-appraisals/', StaffAppraisal.fromJson,
+          staffId: staffId);
 
   @override
   Future<StaffAppraisal> createStaffAppraisal(Map<String, dynamic> fields) =>
-      _staffHrWrite('POST', '/api/staff-appraisals/', fields, StaffAppraisal.fromJson);
+      _staffHrWrite(
+          'POST', '/api/staff-appraisals/', fields, StaffAppraisal.fromJson);
 
   @override
-  Future<StaffAppraisal> updateStaffAppraisal(int id, Map<String, dynamic> fields) =>
-      _staffHrWrite('PATCH', '/api/staff-appraisals/$id/', fields, StaffAppraisal.fromJson);
+  Future<StaffAppraisal> updateStaffAppraisal(
+          int id, Map<String, dynamic> fields) =>
+      _staffHrWrite('PATCH', '/api/staff-appraisals/$id/', fields,
+          StaffAppraisal.fromJson);
 
   @override
-  Future<StaffAppraisal> shareStaffAppraisal(int id) =>
-      _staffHrWrite('POST', '/api/staff-appraisals/$id/share/', null, StaffAppraisal.fromJson);
+  Future<StaffAppraisal> shareStaffAppraisal(int id) => _staffHrWrite('POST',
+      '/api/staff-appraisals/$id/share/', null, StaffAppraisal.fromJson);
 
   @override
   Future<List<SicknessAbsence>> getSicknessAbsences({int? staffId}) =>
-      _staffHrList('/api/staff-absences/', SicknessAbsence.fromJson, staffId: staffId);
+      _staffHrList('/api/staff-absences/', SicknessAbsence.fromJson,
+          staffId: staffId);
 
   @override
   Future<SicknessAbsence> createSicknessAbsence(Map<String, dynamic> fields) =>
-      _staffHrWrite('POST', '/api/staff-absences/', fields, SicknessAbsence.fromJson);
+      _staffHrWrite(
+          'POST', '/api/staff-absences/', fields, SicknessAbsence.fromJson);
 
   @override
-  Future<SicknessAbsence> updateSicknessAbsence(int id, Map<String, dynamic> fields) =>
-      _staffHrWrite('PATCH', '/api/staff-absences/$id/', fields, SicknessAbsence.fromJson);
+  Future<SicknessAbsence> updateSicknessAbsence(
+          int id, Map<String, dynamic> fields) =>
+      _staffHrWrite('PATCH', '/api/staff-absences/$id/', fields,
+          SicknessAbsence.fromJson);
 
   @override
-  Future<void> deleteSicknessAbsence(int id) => _staffHrDelete('/api/staff-absences/$id/');
+  Future<void> deleteSicknessAbsence(int id) =>
+      _staffHrDelete('/api/staff-absences/$id/');
 
   @override
   Future<List<StaffTrainingRecord>> getStaffTrainingRecords({int? staffId}) =>
-      _staffHrList('/api/staff-training/', StaffTrainingRecord.fromJson, staffId: staffId);
+      _staffHrList('/api/staff-training/', StaffTrainingRecord.fromJson,
+          staffId: staffId);
 
   @override
-  Future<StaffTrainingRecord> createStaffTrainingRecord(Map<String, dynamic> fields) =>
-      _staffHrWrite('POST', '/api/staff-training/', fields, StaffTrainingRecord.fromJson);
+  Future<StaffTrainingRecord> createStaffTrainingRecord(
+          Map<String, dynamic> fields) =>
+      _staffHrWrite(
+          'POST', '/api/staff-training/', fields, StaffTrainingRecord.fromJson);
 
   @override
-  Future<void> deleteStaffTrainingRecord(int id) => _staffHrDelete('/api/staff-training/$id/');
+  Future<void> deleteStaffTrainingRecord(int id) =>
+      _staffHrDelete('/api/staff-training/$id/');
 
   @override
   Future<List<StaffCertification>> getStaffCertifications({int? staffId}) =>
-      _staffHrList('/api/staff-certifications/', StaffCertification.fromJson, staffId: staffId);
+      _staffHrList('/api/staff-certifications/', StaffCertification.fromJson,
+          staffId: staffId);
 
   @override
-  Future<StaffCertification> createStaffCertification(Map<String, dynamic> fields) =>
-      _staffHrWrite('POST', '/api/staff-certifications/', fields, StaffCertification.fromJson);
+  Future<StaffCertification> createStaffCertification(
+          Map<String, dynamic> fields) =>
+      _staffHrWrite('POST', '/api/staff-certifications/', fields,
+          StaffCertification.fromJson);
 
   @override
-  Future<StaffCertification> updateStaffCertification(int id, Map<String, dynamic> fields) =>
-      _staffHrWrite('PATCH', '/api/staff-certifications/$id/', fields, StaffCertification.fromJson);
+  Future<StaffCertification> updateStaffCertification(
+          int id, Map<String, dynamic> fields) =>
+      _staffHrWrite('PATCH', '/api/staff-certifications/$id/', fields,
+          StaffCertification.fromJson);
 
   @override
-  Future<void> deleteStaffCertification(int id) => _staffHrDelete('/api/staff-certifications/$id/');
+  Future<void> deleteStaffCertification(int id) =>
+      _staffHrDelete('/api/staff-certifications/$id/');
 
   // --- Safety & compliance register ---
 
   @override
-  Future<List<ComplianceCheck>> getComplianceChecks({bool includeInactive = false}) async {
-    final uri = Uri.parse('${AuthService.baseUrl}/api/compliance-checks/').replace(
-        queryParameters: includeInactive ? {'include_inactive': '1'} : null);
+  Future<List<ComplianceCheck>> getComplianceChecks(
+      {bool includeInactive = false}) async {
+    final uri = Uri.parse('${AuthService.baseUrl}/api/compliance-checks/')
+        .replace(
+            queryParameters:
+                includeInactive ? {'include_inactive': '1'} : null);
     final response = await _get(uri);
     if (response.statusCode == 200) {
       final List<dynamic> data = json.decode(response.body);
       return data.map((e) => ComplianceCheck.fromJson(e)).toList();
     }
-    throw Exception(_staffHrError(response, 'Failed to load compliance checks'));
+    throw Exception(
+        _staffHrError(response, 'Failed to load compliance checks'));
   }
 
   @override
   Future<ComplianceCheck> createComplianceCheck(Map<String, dynamic> fields) =>
-      _staffHrWrite('POST', '/api/compliance-checks/', fields, ComplianceCheck.fromJson);
+      _staffHrWrite(
+          'POST', '/api/compliance-checks/', fields, ComplianceCheck.fromJson);
 
   @override
-  Future<ComplianceCheck> updateComplianceCheck(int id, Map<String, dynamic> fields) =>
-      _staffHrWrite('PATCH', '/api/compliance-checks/$id/', fields, ComplianceCheck.fromJson);
+  Future<ComplianceCheck> updateComplianceCheck(
+          int id, Map<String, dynamic> fields) =>
+      _staffHrWrite('PATCH', '/api/compliance-checks/$id/', fields,
+          ComplianceCheck.fromJson);
 
   @override
   Future<List<ComplianceLog>> getComplianceLogs(int checkTypeId) async {
@@ -4482,5 +5029,6 @@ class ApiDataService implements DataService {
 
   @override
   Future<ComplianceLog> logComplianceCheck(Map<String, dynamic> fields) =>
-      _staffHrWrite('POST', '/api/compliance-logs/', fields, ComplianceLog.fromJson);
+      _staffHrWrite(
+          'POST', '/api/compliance-logs/', fields, ComplianceLog.fromJson);
 }

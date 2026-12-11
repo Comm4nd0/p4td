@@ -11,6 +11,7 @@ import '../services/data_service.dart';
 import '../services/service_locator.dart';
 import '../constants/app_colors.dart';
 import '../widgets/dog_health_fields.dart';
+import '../widgets/fortnightly_start_week_field.dart';
 import '../widgets/postcode_lookup_dialog.dart';
 import '../widgets/alternative_addresses_section.dart';
 import '../widgets/transport_default_row.dart';
@@ -54,10 +55,13 @@ class _EditDogScreenState extends State<EditDogScreen> {
   Set<Weekday> _selectedDays = {};
   DropoffTime? _selectedDropoffTime;
   ScheduleType _selectedScheduleType = ScheduleType.weekly;
+  DateTime? _fortnightlyStartDate;
   bool _isStaff = false;
+
   /// Set once a client tries to save with a contact number blank, so the
   /// fields show their errors (this screen has no Form to validate).
   bool _showContactErrors = false;
+
   /// Licence details the owner owes and left blank on their last Save
   /// (`licenceDetailsStillBlank`); staff are never held to them.
   List<String> _blankDetails = const [];
@@ -75,6 +79,7 @@ class _EditDogScreenState extends State<EditDogScreen> {
   bool _isSpayed = false;
   bool _postcodeLookupEnabled = false;
   int? _myUserId;
+
   /// Payment managers can override the per-day daycare rate for this dog.
   bool _canManagePayments = false;
   late TextEditingController _dailyRateController;
@@ -91,22 +96,34 @@ class _EditDogScreenState extends State<EditDogScreen> {
   void initState() {
     super.initState();
     _nameController = TextEditingController(text: widget.dog.name);
-    _foodController = TextEditingController(text: widget.dog.foodInstructions ?? '');
-    _medicalController = TextEditingController(text: widget.dog.medicalNotes ?? '');
-    _vetController = TextEditingController(text: widget.dog.registeredVet ?? '');
-    _contactNumberController = TextEditingController(text: widget.dog.contactNumber ?? '');
-    _emergencyContactController = TextEditingController(text: widget.dog.emergencyContactNumber ?? '');
+    _foodController =
+        TextEditingController(text: widget.dog.foodInstructions ?? '');
+    _medicalController =
+        TextEditingController(text: widget.dog.medicalNotes ?? '');
+    _vetController =
+        TextEditingController(text: widget.dog.registeredVet ?? '');
+    _contactNumberController =
+        TextEditingController(text: widget.dog.contactNumber ?? '');
+    _emergencyContactController =
+        TextEditingController(text: widget.dog.emergencyContactNumber ?? '');
     _addressController = TextEditingController(text: widget.dog.address ?? '');
-    _postcodeController = TextEditingController(text: widget.dog.postcode ?? '');
-    _accessController = TextEditingController(text: widget.dog.accessInstructions ?? '');
-    _vanPlacementController = TextEditingController(text: widget.dog.vanPlacement ?? '');
-    _generalNotesController = TextEditingController(text: widget.dog.generalNotes ?? '');
+    _postcodeController =
+        TextEditingController(text: widget.dog.postcode ?? '');
+    _accessController =
+        TextEditingController(text: widget.dog.accessInstructions ?? '');
+    _vanPlacementController =
+        TextEditingController(text: widget.dog.vanPlacement ?? '');
+    _generalNotesController =
+        TextEditingController(text: widget.dog.generalNotes ?? '');
     _dailyRateController = TextEditingController(
-        text: widget.dog.dailyRate == null ? '' : widget.dog.dailyRate!.toStringAsFixed(2));
+        text: widget.dog.dailyRate == null
+            ? ''
+            : widget.dog.dailyRate!.toStringAsFixed(2));
     _currentImageUrl = widget.dog.profileImageUrl;
     _selectedDays = Set.from(widget.dog.daysInDaycare);
     _selectedDropoffTime = widget.dog.preferredDropoffTime;
     _selectedScheduleType = widget.dog.scheduleType;
+    _fortnightlyStartDate = widget.dog.fortnightlyStartDate;
     _ownerBringsDefault = widget.dog.ownerBringsDefault;
     _ownerCollectsDefault = widget.dog.ownerCollectsDefault;
     _ownerBringsDefaultTime = widget.dog.ownerBringsDefaultTime;
@@ -125,7 +142,8 @@ class _EditDogScreenState extends State<EditDogScreen> {
 
   Future<void> _loadCertificates() async {
     try {
-      final certificates = await _dataService.getVaccinationCertificates(widget.dog.id);
+      final certificates =
+          await _dataService.getVaccinationCertificates(widget.dog.id);
       if (!mounted) return;
       setState(() {
         _certificates = certificates;
@@ -198,7 +216,9 @@ class _EditDogScreenState extends State<EditDogScreen> {
   /// "Required" under a licence detail the owner left blank on Save; cleared
   /// as soon as it is filled in.
   String? _detailError(String field) =>
-      _blankDetails.contains(field) && _stillBlankDetails().contains(field) ? 'Required' : null;
+      _blankDetails.contains(field) && _stillBlankDetails().contains(field)
+          ? 'Required'
+          : null;
 
   Future<void> _lookUpVetPostcode() async {
     final address = await showPostcodeLookup(context, _dataService);
@@ -258,7 +278,8 @@ class _EditDogScreenState extends State<EditDogScreen> {
       MaterialPageRoute(
         builder: (_) => VaccinationCertificateScreen(
           certificate: certificate,
-          canRemove: certificate.canBeRemovedBy(userId: _myUserId, isStaff: _isStaff),
+          canRemove:
+              certificate.canBeRemovedBy(userId: _myUserId, isStaff: _isStaff),
         ),
       ),
     );
@@ -285,7 +306,9 @@ class _EditDogScreenState extends State<EditDogScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Certificate not saved: ${e.toString().replaceFirst('Exception: ', '')}')),
+          SnackBar(
+              content: Text(
+                  'Certificate not saved: ${e.toString().replaceFirst('Exception: ', '')}')),
         );
       }
       return false;
@@ -318,7 +341,8 @@ class _EditDogScreenState extends State<EditDogScreen> {
             if (_currentImageUrl != null || _newImageBytes != null)
               ListTile(
                 leading: Picon(PiconsDuotone.trash, color: Colors.red),
-                title: const Text('Remove Photo', style: TextStyle(color: Colors.red)),
+                title: const Text('Remove Photo',
+                    style: TextStyle(color: Colors.red)),
                 onTap: () {
                   Navigator.pop(context);
                   setState(() {
@@ -335,6 +359,25 @@ class _EditDogScreenState extends State<EditDogScreen> {
   }
 
   Future<void> _saveDog() async {
+    if (_selectedScheduleType != ScheduleType.adHoc && _selectedDays.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Choose at least one regular daycare day.'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
+    if (_selectedScheduleType == ScheduleType.fortnightly &&
+        _fortnightlyStartDate == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Choose the first attendance week for this schedule.'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
     final missingContacts = missingDogContactFields(
       contactNumber: _contactNumberController.text,
       emergencyContactNumber: _emergencyContactController.text,
@@ -342,12 +385,14 @@ class _EditDogScreenState extends State<EditDogScreen> {
     if (missingContacts.isNotEmpty) {
       if (_isStaff) {
         // Staff are warned, never blocked.
-        if (!await confirmSaveWithoutContacts(context, missingContacts) || !mounted) return;
+        if (!await confirmSaveWithoutContacts(context, missingContacts) ||
+            !mounted) return;
       } else {
         // Clients must keep both numbers on file.
         setState(() => _showContactErrors = true);
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text('Please add a ${missingContacts.join(' and ').toLowerCase()}.'),
+          content: Text(
+              'Please add a ${missingContacts.join(' and ').toLowerCase()}.'),
           backgroundColor: AppColors.error,
         ));
         return;
@@ -389,24 +434,27 @@ class _EditDogScreenState extends State<EditDogScreen> {
         deletePhoto: _deletePhoto,
         daysInDaycare: _selectedDays.toList(),
         preferredDropoffTime: _selectedDropoffTime,
-        clearPreferredDropoffTime: _selectedDropoffTime == null && widget.dog.preferredDropoffTime != null,
+        clearPreferredDropoffTime: _selectedDropoffTime == null &&
+            widget.dog.preferredDropoffTime != null,
         scheduleType: _selectedScheduleType,
+        fortnightlyStartDate: _fortnightlyStartDate,
         ownerBringsDefault: _isStaff ? _ownerBringsDefault : null,
         ownerCollectsDefault: _isStaff ? _ownerCollectsDefault : null,
         ownerBringsDefaultTime: _isStaff ? _ownerBringsDefaultTime : null,
         ownerCollectsDefaultTime: _isStaff ? _ownerCollectsDefaultTime : null,
         sex: _selectedSex,
         dateOfBirth: _selectedDateOfBirth,
-        clearDateOfBirth: _selectedDateOfBirth == null && widget.dog.dateOfBirth != null,
+        clearDateOfBirth:
+            _selectedDateOfBirth == null && widget.dog.dateOfBirth != null,
         lastVaccinationDate: _selectedLastVaccination,
-        clearLastVaccinationDate:
-            _selectedLastVaccination == null && widget.dog.lastVaccinationDate != null,
+        clearLastVaccinationDate: _selectedLastVaccination == null &&
+            widget.dog.lastVaccinationDate != null,
         lastFleaTreatmentDate: _lastFleaTreatment,
-        clearLastFleaTreatmentDate:
-            _lastFleaTreatment == null && widget.dog.lastFleaTreatmentDate != null,
+        clearLastFleaTreatmentDate: _lastFleaTreatment == null &&
+            widget.dog.lastFleaTreatmentDate != null,
         lastWormTreatmentDate: _lastWormTreatment,
-        clearLastWormTreatmentDate:
-            _lastWormTreatment == null && widget.dog.lastWormTreatmentDate != null,
+        clearLastWormTreatmentDate: _lastWormTreatment == null &&
+            widget.dog.lastWormTreatmentDate != null,
         consents: _consents,
         enrichmentPlan: _enrichmentController.text.trim(),
         isSpayed: _isStaff ? _isSpayed : null,
@@ -433,7 +481,8 @@ class _EditDogScreenState extends State<EditDogScreen> {
           context: context,
           barrierDismissible: false,
           builder: (ctx) => AlertDialog(
-            icon: Icon(Icons.hourglass_top_rounded, color: Colors.orange[700], size: 48),
+            icon: Icon(Icons.hourglass_top_rounded,
+                color: Colors.orange[700], size: 48),
             title: const Text('Changes Pending Approval'),
             content: const Text(
               'Your changes have been sent to the staff team for review. '
@@ -466,7 +515,7 @@ class _EditDogScreenState extends State<EditDogScreen> {
 
   Widget _buildPhotoSection() {
     Widget imageWidget;
-    
+
     if (_deletePhoto) {
       // Photo will be deleted
       imageWidget = Column(
@@ -497,8 +546,10 @@ class _EditDogScreenState extends State<EditDogScreen> {
           fit: BoxFit.cover,
           width: 150,
           height: 150,
-          placeholder: (context, url) => const Center(child: CircularProgressIndicator()),
-          errorWidget: (_, __, ___) => Picon(PiconsDuotone.warningCircle, size: 40, color: Colors.grey[600]),
+          placeholder: (context, url) =>
+              const Center(child: CircularProgressIndicator()),
+          errorWidget: (_, __, ___) => Picon(PiconsDuotone.warningCircle,
+              size: 40, color: Colors.grey[600]),
         ),
       );
     } else {
@@ -550,7 +601,8 @@ class _EditDogScreenState extends State<EditDogScreen> {
           const SizedBox(width: 4),
           Text(
             label,
-            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: color),
+            style: TextStyle(
+                fontSize: 11, fontWeight: FontWeight.w600, color: color),
           ),
         ],
       ),
@@ -573,11 +625,14 @@ class _EditDogScreenState extends State<EditDogScreen> {
         contentPadding: EdgeInsets.zero,
         dense: true,
         leading: Picon(
-          name.toLowerCase().endsWith('.pdf') ? PiconsDuotone.filePdf : PiconsDuotone.fileImage,
+          name.toLowerCase().endsWith('.pdf')
+              ? PiconsDuotone.filePdf
+              : PiconsDuotone.fileImage,
           color: AppColors.primary,
         ),
         title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
-        subtitle: Text('$kb KB · uploads when you save', style: const TextStyle(fontSize: 12)),
+        subtitle: Text('$kb KB · uploads when you save',
+            style: const TextStyle(fontSize: 12)),
         trailing: IconButton(
           tooltip: 'Discard',
           icon: const Picon(PiconsDuotone.x),
@@ -591,7 +646,10 @@ class _EditDogScreenState extends State<EditDogScreen> {
       body = const Padding(
         padding: EdgeInsets.symmetric(vertical: 8),
         child: Row(children: [
-          SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+          SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(strokeWidth: 2)),
           SizedBox(width: 10),
           Text('Checking for a certificate…', style: TextStyle(fontSize: 13)),
         ]),
@@ -600,7 +658,8 @@ class _EditDogScreenState extends State<EditDogScreen> {
       body = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          VaccinationCertificateTile(certificate: latest, onTap: () => _openCertificate(latest)),
+          VaccinationCertificateTile(
+              certificate: latest, onTap: () => _openCertificate(latest)),
           if (earlier > 0)
             Text(
               'and $earlier earlier certificate${earlier == 1 ? '' : 's'} — see the profile',
@@ -611,7 +670,8 @@ class _EditDogScreenState extends State<EditDogScreen> {
     } else {
       body = Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Text('No certificate on file', style: TextStyle(fontSize: 13, color: Colors.grey[600])),
+        child: Text('No certificate on file',
+            style: TextStyle(fontSize: 13, color: Colors.grey[600])),
       );
     }
 
@@ -619,7 +679,8 @@ class _EditDogScreenState extends State<EditDogScreen> {
       decoration: const InputDecoration(
         labelText: 'Vaccination certificate',
         prefixIcon: Picon(PiconsDuotone.certificate),
-        helperText: 'PDF or photo, up to 10 MB. Only you and the staff team can see it.',
+        helperText:
+            'PDF or photo, up to 10 MB. Only you and the staff team can see it.',
         helperMaxLines: 2,
       ),
       child: Column(
@@ -634,7 +695,9 @@ class _EditDogScreenState extends State<EditDogScreen> {
               label: Text(
                 _newCertificateBytes != null
                     ? 'Choose a different file'
-                    : (latest == null ? 'Attach certificate' : 'Attach a new certificate'),
+                    : (latest == null
+                        ? 'Attach certificate'
+                        : 'Attach a new certificate'),
               ),
             ),
           ),
@@ -643,7 +706,8 @@ class _EditDogScreenState extends State<EditDogScreen> {
     );
   }
 
-  Widget _sectionHeader(String title, {double fontSize = 18, bool? visibleToOwner}) {
+  Widget _sectionHeader(String title,
+      {double fontSize = 18, bool? visibleToOwner}) {
     return Row(
       children: [
         Expanded(
@@ -698,7 +762,8 @@ class _EditDogScreenState extends State<EditDogScreen> {
           ),
         ],
       ),
-      body: PageBody(child: ListView(
+      body: PageBody(
+          child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           _buildPhotoSection(),
@@ -712,7 +777,8 @@ class _EditDogScreenState extends State<EditDogScreen> {
           TextField(
             controller: _nameController,
             decoration: const InputDecoration(
-              labelText: 'Name',              prefixIcon: Picon(PiconsDuotone.pawPrint),
+              labelText: 'Name',
+              prefixIcon: Picon(PiconsDuotone.pawPrint),
             ),
           ),
           const SizedBox(height: 16),
@@ -722,7 +788,8 @@ class _EditDogScreenState extends State<EditDogScreen> {
             controller: _foodController,
             decoration: const InputDecoration(
               labelText: 'Food Instructions',
-              hintText: 'e.g. 1 cup dry food twice a day',              prefixIcon: Picon(PiconsDuotone.forkKnife),
+              hintText: 'e.g. 1 cup dry food twice a day',
+              prefixIcon: Picon(PiconsDuotone.forkKnife),
             ),
             maxLines: 3,
           ),
@@ -731,7 +798,8 @@ class _EditDogScreenState extends State<EditDogScreen> {
             controller: _medicalController,
             decoration: const InputDecoration(
               labelText: 'Medical / Injuries',
-              hintText: 'e.g. recovering from surgery, allergic to chicken',              prefixIcon: Picon(PiconsDuotone.firstAid),
+              hintText: 'e.g. recovering from surgery, allergic to chicken',
+              prefixIcon: Picon(PiconsDuotone.firstAid),
             ),
             maxLines: 3,
           ),
@@ -764,7 +832,8 @@ class _EditDogScreenState extends State<EditDogScreen> {
             controller: _addressController,
             decoration: const InputDecoration(
               labelText: 'Address',
-              hintText: 'Home address for pickups and drop-offs',              prefixIcon: Picon(PiconsDuotone.mapPin),
+              hintText: 'Home address for pickups and drop-offs',
+              prefixIcon: Picon(PiconsDuotone.mapPin),
             ),
             textCapitalization: TextCapitalization.words,
             maxLines: 3,
@@ -783,7 +852,8 @@ class _EditDogScreenState extends State<EditDogScreen> {
             controller: _postcodeController,
             decoration: const InputDecoration(
               labelText: 'Postcode',
-              hintText: 'e.g. SL7 2HE — used to place the dog on the pickup map',
+              hintText:
+                  'e.g. SL7 2HE — used to place the dog on the pickup map',
               prefixIcon: Picon(PiconsDuotone.mapPin),
             ),
             textCapitalization: TextCapitalization.characters,
@@ -822,7 +892,8 @@ class _EditDogScreenState extends State<EditDogScreen> {
             controller: _emergencyContactController,
             decoration: InputDecoration(
               labelText: 'Emergency Contact Number',
-              hintText: "If we can't reach you — e.g. 07700 900123 (Sue, neighbour)",
+              hintText:
+                  "If we can't reach you — e.g. 07700 900123 (Sue, neighbour)",
               prefixIcon: const Picon(PiconsDuotone.firstAidKit),
               errorText: _contactErrorText(_emergencyContactController),
             ),
@@ -835,7 +906,8 @@ class _EditDogScreenState extends State<EditDogScreen> {
           DropdownButtonFormField<DogSex?>(
             value: _selectedSex,
             decoration: const InputDecoration(
-              labelText: 'Sex',              prefixIcon: Picon(PiconsDuotone.dog),
+              labelText: 'Sex',
+              prefixIcon: Picon(PiconsDuotone.dog),
             ),
             items: const [
               DropdownMenuItem(value: null, child: Text('Unknown')),
@@ -850,7 +922,8 @@ class _EditDogScreenState extends State<EditDogScreen> {
               final now = DateTime.now();
               final picked = await showDatePicker(
                 context: context,
-                initialDate: _selectedDateOfBirth ?? DateTime(now.year - 2, now.month, now.day),
+                initialDate: _selectedDateOfBirth ??
+                    DateTime(now.year - 2, now.month, now.day),
                 firstDate: DateTime(now.year - 30),
                 lastDate: now,
               );
@@ -860,13 +933,15 @@ class _EditDogScreenState extends State<EditDogScreen> {
             },
             child: InputDecorator(
               decoration: InputDecoration(
-                labelText: 'Date of birth',                prefixIcon: const Picon(PiconsDuotone.cake),
+                labelText: 'Date of birth',
+                prefixIcon: const Picon(PiconsDuotone.cake),
                 suffixIcon: _selectedDateOfBirth == null
                     ? null
                     : IconButton(
                         tooltip: 'Clear',
                         icon: const Picon(PiconsDuotone.x),
-                        onPressed: () => setState(() => _selectedDateOfBirth = null),
+                        onPressed: () =>
+                            setState(() => _selectedDateOfBirth = null),
                       ),
               ),
               child: Text(
@@ -899,7 +974,8 @@ class _EditDogScreenState extends State<EditDogScreen> {
                     : IconButton(
                         tooltip: 'Clear',
                         icon: const Picon(PiconsDuotone.x),
-                        onPressed: () => setState(() => _selectedLastVaccination = null),
+                        onPressed: () =>
+                            setState(() => _selectedLastVaccination = null),
                       ),
               ),
               child: Text(
@@ -936,7 +1012,8 @@ class _EditDogScreenState extends State<EditDogScreen> {
             },
             decoration: InputDecoration(
               labelText: 'Enrichment (licence 7.1)',
-              hintText: 'What they enjoy and need — grooming, socialisation and play',
+              hintText:
+                  'What they enjoy and need — grooming, socialisation and play',
               prefixIcon: const Picon(PiconsDuotone.handHeart),
               errorText: _detailError('enrichment_plan'),
             ),
@@ -977,7 +1054,8 @@ class _EditDogScreenState extends State<EditDogScreen> {
             const SizedBox(height: 12),
             TextField(
               controller: _dailyRateController,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
               decoration: const InputDecoration(
                 labelText: 'Daily rate override',
                 prefixText: '£',
@@ -1015,7 +1093,8 @@ class _EditDogScreenState extends State<EditDogScreen> {
               maxLines: 4,
             ),
             const SizedBox(height: 24),
-            _sectionHeader('Transport defaults', fontSize: 16, visibleToOwner: false),
+            _sectionHeader('Transport defaults',
+                fontSize: 16, visibleToOwner: false),
             const SizedBox(height: 4),
             Text(
               'Who usually handles drop-off and pick-up for this dog? Staff-only; per-day exceptions can be set on each assignment.',
@@ -1032,7 +1111,8 @@ class _EditDogScreenState extends State<EditDogScreen> {
                 if (!value) _ownerBringsDefaultTime = null;
               }),
               onTimeChanged: (t) => setState(() => _ownerBringsDefaultTime = t),
-              onTimeCleared: () => setState(() => _ownerBringsDefaultTime = null),
+              onTimeCleared: () =>
+                  setState(() => _ownerBringsDefaultTime = null),
             ),
             const SizedBox(height: 12),
             TransportDefaultRow(
@@ -1044,22 +1124,27 @@ class _EditDogScreenState extends State<EditDogScreen> {
                 _ownerCollectsDefault = value;
                 if (!value) _ownerCollectsDefaultTime = null;
               }),
-              onTimeChanged: (t) => setState(() => _ownerCollectsDefaultTime = t),
-              onTimeCleared: () => setState(() => _ownerCollectsDefaultTime = null),
+              onTimeChanged: (t) =>
+                  setState(() => _ownerCollectsDefaultTime = t),
+              onTimeCleared: () =>
+                  setState(() => _ownerCollectsDefaultTime = null),
             ),
             const SizedBox(height: 24),
-            _sectionHeader('Pickup & Drop-off', fontSize: 16, visibleToOwner: false),
+            _sectionHeader('Pickup & Drop-off',
+                fontSize: 16, visibleToOwner: false),
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: AppColors.primary.withOpacity(0.1),
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: AppColors.primaryLight.withOpacity(0.4)),
+                border:
+                    Border.all(color: AppColors.primaryLight.withOpacity(0.4)),
               ),
               child: Row(
                 children: [
-                  Picon(PiconsDuotone.clock, color: AppColors.primary, size: 20),
+                  Picon(PiconsDuotone.clock,
+                      color: AppColors.primary, size: 20),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -1097,7 +1182,8 @@ class _EditDogScreenState extends State<EditDogScreen> {
               }).toList(),
             ),
             const SizedBox(height: 24),
-            _sectionHeader('Schedule Frequency', fontSize: 16, visibleToOwner: true),
+            _sectionHeader('Schedule Frequency',
+                fontSize: 16, visibleToOwner: true),
             const SizedBox(height: 8),
             const Text(
               'How often does this dog attend?',
@@ -1140,12 +1226,14 @@ class _EditDogScreenState extends State<EditDogScreen> {
                 ),
                 child: Row(
                   children: [
-                    Picon(PiconsDuotone.info, color: Colors.orange[700], size: 20),
+                    Picon(PiconsDuotone.info,
+                        color: Colors.orange[700], size: 20),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         'Ad hoc dogs can be assigned to any day by staff.',
-                        style: TextStyle(color: Colors.orange[700], fontSize: 13),
+                        style:
+                            TextStyle(color: Colors.orange[700], fontSize: 13),
                       ),
                     ),
                   ],
@@ -1154,10 +1242,12 @@ class _EditDogScreenState extends State<EditDogScreen> {
             ],
             if (_selectedScheduleType != ScheduleType.adHoc) ...[
               const SizedBox(height: 24),
-              _sectionHeader('Daycare Schedule', fontSize: 16, visibleToOwner: true),
+              _sectionHeader('Daycare Schedule',
+                  fontSize: 16, visibleToOwner: true),
               const SizedBox(height: 12),
               const Text(
-                'Select which days your dog attends daycare:',
+                'Choose at least one day for a weekly or '
+                'fortnightly schedule:',
                 style: TextStyle(fontSize: 14, color: Colors.grey),
               ),
               const SizedBox(height: 12),
@@ -1186,6 +1276,14 @@ class _EditDogScreenState extends State<EditDogScreen> {
                   );
                 }).toList(),
               ),
+              if (_selectedScheduleType == ScheduleType.fortnightly) ...[
+                const SizedBox(height: 16),
+                FortnightlyStartWeekField(
+                  value: _fortnightlyStartDate,
+                  onChanged: (date) =>
+                      setState(() => _fortnightlyStartDate = date),
+                ),
+              ],
             ],
           ],
           const SizedBox(height: 32),

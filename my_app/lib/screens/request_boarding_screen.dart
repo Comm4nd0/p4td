@@ -26,6 +26,7 @@ class _RequestBoardingScreenState extends State<RequestBoardingScreen> {
 
   bool _isLoading = false;
   bool _isLoadingDogs = true;
+  Object? _dogsLoadError;
   List<Dog> _dogs = [];
   final List<int> _selectedDogIds = [];
 
@@ -63,16 +64,15 @@ class _RequestBoardingScreenState extends State<RequestBoardingScreen> {
         setState(() {
           _dogs = dogs;
           _isLoadingDogs = false;
+          _dogsLoadError = null;
         });
       }
     } catch (e) {
       if (mounted) {
         setState(() {
           _isLoadingDogs = false;
+          _dogsLoadError = e;
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to load dogs: $e')),
-        );
       }
     }
   }
@@ -82,7 +82,8 @@ class _RequestBoardingScreenState extends State<RequestBoardingScreen> {
     // When editing a booking that already started, allow keeping its original
     // (past) start date rather than forcing it forward.
     var firstDate = DateTime(now.year, now.month, now.day);
-    if (_selectedDateRange != null && _selectedDateRange!.start.isBefore(firstDate)) {
+    if (_selectedDateRange != null &&
+        _selectedDateRange!.start.isBefore(firstDate)) {
       firstDate = _selectedDateRange!.start;
     }
     final lastDate = now.add(const Duration(days: 365));
@@ -139,9 +140,10 @@ class _RequestBoardingScreenState extends State<RequestBoardingScreen> {
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(_isEditing
-              ? 'Boarding booking updated'
-              : 'Boarding request submitted successfully!')),
+          SnackBar(
+              content: Text(_isEditing
+                  ? 'Boarding booking updated'
+                  : 'Boarding request submitted successfully!')),
         );
         Navigator.pop(context, true);
       }
@@ -164,128 +166,189 @@ class _RequestBoardingScreenState extends State<RequestBoardingScreen> {
       appBar: AppBar(
         title: Text(_isEditing ? 'Edit Boarding' : 'Request Boarding'),
       ),
-      body: PageBody(child: _isLoadingDogs
-          ? const Center(child: CircularProgressIndicator())
-          : (!_isEditing && _dogs.isEmpty)
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(32),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Picon(PiconsDuotone.pawPrint, size: 64, color: Colors.grey[400]),
-                        const SizedBox(height: 16),
-                        Text(
-                          'No dogs on your account',
-                          style: TextStyle(
-                              fontSize: 18,
-                              color: Theme.of(context).colorScheme.onSurfaceVariant),
+      body: PageBody(
+          child: _isLoadingDogs
+              ? const Center(child: CircularProgressIndicator())
+              : _dogsLoadError != null
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(32),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Picon(PiconsDuotone.warningCircle,
+                                size: 48,
+                                color: Theme.of(context).colorScheme.error),
+                            const SizedBox(height: 16),
+                            const Text(
+                              "We couldn't load your dogs. Check your connection and try again.",
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 12),
+                            FilledButton.icon(
+                              onPressed: () {
+                                setState(() {
+                                  _isLoadingDogs = true;
+                                  _dogsLoadError = null;
+                                });
+                                _loadDogs();
+                              },
+                              icon: const Picon(PiconsDuotone.arrowClockwise),
+                              label: const Text('Try again'),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 8),
-                        const Text(
-                          'Please contact staff to have your dog added to your profile before requesting boarding.',
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
-                    ),
-                  ),
-                )
-              : Form(
-              key: _formKey,
-              child: FormScrollBody(
-                children: [
-                  if (_isEditing) ...[
-                    const Text(
-                      'Dogs',
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 8),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: CircleAvatar(child: Picon(PiconsDuotone.pawPrint)),
-                      title: Text(widget.existing!.dogNames.join(', ')),
-                      subtitle: const Text('Dogs can\'t be changed here — make a new request to board different dogs.'),
-                    ),
-                  ] else ...[
-                    const Text(
-                      'Select Dogs',
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 8),
-                    ..._dogs.map((dog) {
-                      final isSelected = _selectedDogIds.contains(int.parse(dog.id));
-                      return CheckboxListTile(
-                        title: Text(dog.name),
-                        value: isSelected,
-                        onChanged: (bool? value) {
-                          setState(() {
-                            if (value == true) {
-                              _selectedDogIds.add(int.parse(dog.id));
-                            } else {
-                              _selectedDogIds.remove(int.parse(dog.id));
-                            }
-                          });
-                        },
-                        secondary: dog.profileImageUrl != null
-                            ? CircleAvatar(backgroundImage: NetworkImage(dog.profileImageUrl!))
-                            : CircleAvatar(child: Picon(PiconsDuotone.pawPrint)),
-                      );
-                    }).toList(),
-                  ],
-                  const SizedBox(height: 24),
-                  const Text(
-                    'Select Dates',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 8),
-                  InkWell(
-                    onTap: _selectDateRange,
-                    child: InputDecorator(
-                      decoration: const InputDecoration(
-                        prefixIcon: Picon(PiconsDuotone.calendarDots),
-                        labelText: 'Boarding Dates',
                       ),
-                      child: Text(
-                        _selectedDateRange != null
-                            ? '${ukDate(_selectedDateRange!.start)} - ${ukDate(_selectedDateRange!.end)}'
-                            : 'Select Date Range',
-                        style: TextStyle(
-                            color: _selectedDateRange != null
-                                ? Theme.of(context).colorScheme.onSurface
-                                : Theme.of(context).colorScheme.onSurfaceVariant),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  const Text(
-                    'Special Instructions',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 8),
-                  TextFormField(
-                    controller: _instructionsController,
-                    decoration: const InputDecoration(
-                      hintText: 'Any special care instructions, feeding, meds, etc.',
-                    ),
-                    maxLines: 4,
-                  ),
-                  const SizedBox(height: 32),
-                  ElevatedButton(
-                    onPressed: _isLoading ? null : _submitRequest,
-                    style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                    ),
-                    child: _isLoading
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : Text(_isEditing ? 'Save Changes' : 'Submit Request'),
-                  ),
-                ],
-              ),
-            )),
+                    )
+                  : (!_isEditing && _dogs.isEmpty)
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(32),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Picon(PiconsDuotone.pawPrint,
+                                    size: 64, color: Colors.grey[400]),
+                                const SizedBox(height: 16),
+                                Text(
+                                  'No dogs on your account',
+                                  style: TextStyle(
+                                      fontSize: 18,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurfaceVariant),
+                                ),
+                                const SizedBox(height: 8),
+                                const Text(
+                                  'Please contact staff to have your dog added to your profile before requesting boarding.',
+                                  textAlign: TextAlign.center,
+                                ),
+                              ],
+                            ),
+                          ),
+                        )
+                      : Form(
+                          key: _formKey,
+                          child: FormScrollBody(
+                            children: [
+                              if (_isEditing) ...[
+                                const Text(
+                                  'Dogs',
+                                  style: TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.bold),
+                                ),
+                                const SizedBox(height: 8),
+                                ListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  leading: CircleAvatar(
+                                      child: Picon(PiconsDuotone.pawPrint)),
+                                  title: Text(
+                                      widget.existing!.dogNames.join(', ')),
+                                  subtitle: const Text(
+                                      'Dogs can\'t be changed here — make a new request to board different dogs.'),
+                                ),
+                              ] else ...[
+                                const Text(
+                                  'Select Dogs',
+                                  style: TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.bold),
+                                ),
+                                const SizedBox(height: 8),
+                                ..._dogs.map((dog) {
+                                  final isSelected = _selectedDogIds
+                                      .contains(int.parse(dog.id));
+                                  return CheckboxListTile(
+                                    title: Text(dog.name),
+                                    value: isSelected,
+                                    onChanged: (bool? value) {
+                                      setState(() {
+                                        if (value == true) {
+                                          _selectedDogIds
+                                              .add(int.parse(dog.id));
+                                        } else {
+                                          _selectedDogIds
+                                              .remove(int.parse(dog.id));
+                                        }
+                                      });
+                                    },
+                                    secondary: dog.profileImageUrl != null
+                                        ? CircleAvatar(
+                                            backgroundImage: NetworkImage(
+                                                dog.profileImageUrl!))
+                                        : CircleAvatar(
+                                            child:
+                                                Picon(PiconsDuotone.pawPrint)),
+                                  );
+                                }).toList(),
+                              ],
+                              const SizedBox(height: 24),
+                              const Text(
+                                'Select Dates',
+                                style: TextStyle(
+                                    fontSize: 18, fontWeight: FontWeight.bold),
+                              ),
+                              const SizedBox(height: 8),
+                              InkWell(
+                                onTap: _selectDateRange,
+                                child: InputDecorator(
+                                  decoration: const InputDecoration(
+                                    prefixIcon:
+                                        Picon(PiconsDuotone.calendarDots),
+                                    labelText: 'Boarding Dates',
+                                  ),
+                                  child: Text(
+                                    _selectedDateRange != null
+                                        ? '${ukDate(_selectedDateRange!.start)} - ${ukDate(_selectedDateRange!.end)}'
+                                        : 'Select Date Range',
+                                    style: TextStyle(
+                                        color: _selectedDateRange != null
+                                            ? Theme.of(context)
+                                                .colorScheme
+                                                .onSurface
+                                            : Theme.of(context)
+                                                .colorScheme
+                                                .onSurfaceVariant),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 24),
+                              const Text(
+                                'Special Instructions',
+                                style: TextStyle(
+                                    fontSize: 18, fontWeight: FontWeight.bold),
+                              ),
+                              const SizedBox(height: 8),
+                              TextFormField(
+                                controller: _instructionsController,
+                                decoration: const InputDecoration(
+                                  hintText:
+                                      'Any special care instructions, feeding, meds, etc.',
+                                ),
+                                maxLines: 4,
+                              ),
+                              const SizedBox(height: 32),
+                              ElevatedButton(
+                                onPressed: _isLoading ? null : _submitRequest,
+                                style: ElevatedButton.styleFrom(
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 16),
+                                ),
+                                child: _isLoading
+                                    ? const SizedBox(
+                                        width: 20,
+                                        height: 20,
+                                        child: CircularProgressIndicator(
+                                            strokeWidth: 2),
+                                      )
+                                    : Text(_isEditing
+                                        ? 'Save Changes'
+                                        : 'Submit Request'),
+                              ),
+                            ],
+                          ),
+                        )),
     );
   }
 }

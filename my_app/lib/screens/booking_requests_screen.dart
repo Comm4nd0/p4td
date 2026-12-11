@@ -60,19 +60,28 @@ class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
   Future<void> _loadRequests() async {
     // Each list fails on its own: a problem with one must not hide the other.
     final results = await Future.wait<Object?>([
-      _dataService.getIntakeRequests().then<Object?>((v) => v, onError: (e) => e),
-      _dataService.getDogLinkRequests().then<Object?>((v) => v, onError: (e) => e),
+      _dataService
+          .getIntakeRequests()
+          .then<Object?>((v) => v, onError: (e) => e),
+      _dataService
+          .getDogLinkRequests()
+          .then<Object?>((v) => v, onError: (e) => e),
     ]);
     if (!mounted) return;
-    final errors = results.whereType<Object>().where((r) => r is! List).toList();
+    final errors =
+        results.whereType<Object>().where((r) => r is! List).toList();
     setState(() {
-      if (results[0] is List<IntakeRequest>) _requests = results[0] as List<IntakeRequest>;
-      if (results[1] is List<DogLinkRequest>) _linkRequests = results[1] as List<DogLinkRequest>;
+      if (results[0] is List<IntakeRequest>)
+        _requests = results[0] as List<IntakeRequest>;
+      if (results[1] is List<DogLinkRequest>)
+        _linkRequests = results[1] as List<DogLinkRequest>;
       _isLoading = false;
     });
     if (errors.isNotEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to load booking forms: ${errors.first}'), backgroundColor: AppColors.error),
+        SnackBar(
+            content: Text('Failed to load booking forms: ${errors.first}'),
+            backgroundColor: AppColors.error),
       );
     }
   }
@@ -115,7 +124,9 @@ class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Failed to approve: $e'), backgroundColor: AppColors.error),
+            SnackBar(
+                content: Text('Failed to approve: $e'),
+                backgroundColor: AppColors.error),
           );
         }
       }
@@ -131,7 +142,8 @@ class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('The owner will be notified that their booking form for ${request.dogNames} was denied.'),
+            Text(
+                'The owner will be notified that their booking form for ${request.dogNames} was denied.'),
             const SizedBox(height: 16),
             TextField(
               controller: reasonController,
@@ -168,7 +180,9 @@ class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Failed to deny: $e'), backgroundColor: AppColors.error),
+            SnackBar(
+                content: Text('Failed to deny: $e'),
+                backgroundColor: AppColors.error),
           );
         }
       }
@@ -186,7 +200,8 @@ class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Withdraw booking form?'),
-        content: Text('Your booking form for ${request.dogNames} will be removed.'),
+        content:
+            Text('Your booking form for ${request.dogNames} will be removed.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -210,14 +225,17 @@ class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Failed to withdraw: $e'), backgroundColor: AppColors.error),
+            SnackBar(
+                content: Text('Failed to withdraw: $e'),
+                backgroundColor: AppColors.error),
           );
         }
       }
     });
   }
 
-  Future<void> _linkTo(DogLinkRequest request, {required int dogId, required String dogName, String? ownerName}) async {
+  Future<void> _linkTo(DogLinkRequest request,
+      {required int dogId, required String dogName, String? ownerName}) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -257,7 +275,9 @@ class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to link: $e'), backgroundColor: AppColors.error),
+          SnackBar(
+              content: Text('Failed to link: $e'),
+              backgroundColor: AppColors.error),
         );
       }
     } finally {
@@ -273,7 +293,9 @@ class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to load dogs: $e'), backgroundColor: AppColors.error),
+          SnackBar(
+              content: Text('Failed to load dogs: $e'),
+              backgroundColor: AppColors.error),
         );
       }
       return;
@@ -288,7 +310,10 @@ class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
     if (chosen == null || !mounted) return;
     final dogId = int.tryParse(chosen.id);
     if (dogId == null) return;
-    await _linkTo(request, dogId: dogId, dogName: chosen.name, ownerName: chosen.ownerDetails?.displayName);
+    await _linkTo(request,
+        dogId: dogId,
+        dogName: chosen.name,
+        ownerName: chosen.ownerDetails?.displayName);
   }
 
   Future<void> _denyLink(DogLinkRequest request) async {
@@ -300,13 +325,15 @@ class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('${request.ownerName} will be told that ${request.dogName} could not be linked to their account.'),
+            Text(
+                '${request.ownerName} will be told that ${request.dogName} could not be linked to their account.'),
             const SizedBox(height: 16),
             TextField(
               controller: reasonController,
               decoration: const InputDecoration(
                 labelText: 'Reason (optional)',
-                hintText: 'e.g. We have no dog of that name — please check the spelling',
+                hintText:
+                    'e.g. We have no dog of that name — please check the spelling',
               ),
               maxLines: 2,
             ),
@@ -336,7 +363,9 @@ class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to deny: $e'), backgroundColor: AppColors.error),
+          SnackBar(
+              content: Text('Failed to deny: $e'),
+              backgroundColor: AppColors.error),
         );
       }
     }
@@ -347,7 +376,8 @@ class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Withdraw link request?'),
-        content: Text('Your request to link ${request.dogName} will be removed.'),
+        content:
+            Text('Your request to link ${request.dogName} will be removed.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -370,7 +400,9 @@ class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to withdraw: $e'), backgroundColor: AppColors.error),
+          SnackBar(
+              content: Text('Failed to withdraw: $e'),
+              backgroundColor: AppColors.error),
         );
       }
     }
@@ -414,9 +446,11 @@ class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
               onTap: () => Navigator.pop(context, 'link'),
             ),
             ListTile(
-              leading: Picon(PiconsDuotone.clipboardText, color: AppColors.primary),
+              leading:
+                  Picon(PiconsDuotone.clipboardText, color: AppColors.primary),
               title: const Text('New Dog Booking Form'),
-              subtitle: const Text("A dog that hasn't been to Paws 4 Thought before"),
+              subtitle:
+                  const Text("A dog that hasn't been to Paws 4 Thought before"),
               onTap: () => Navigator.pop(context, 'new'),
             ),
             const SizedBox(height: 8),
@@ -463,26 +497,29 @@ class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
                 icon: Picon(PiconsDuotone.plus),
                 label: const Text('Add a Dog'),
               ),
-        body: PageBody(child: _isLoading
-            ? const Center(child: CircularProgressIndicator())
-            : _requests.isEmpty && _linkRequests.isEmpty
-                ? _buildEmptyState()
-                : RefreshIndicator.adaptive(
-                    onRefresh: _loadRequests,
-                    child: ListView(
-                      padding: const EdgeInsets.all(16),
-                      children: [
-                        if (_linkRequests.isNotEmpty) ...[
-                          _sectionHeader('Link My Dog requests'),
-                          for (final request in _linkRequests) _buildLinkRequestCard(request),
-                        ],
-                        if (_requests.isNotEmpty) ...[
-                          _sectionHeader('New Dog Booking Forms'),
-                          for (final request in _requests) _buildRequestCard(request),
-                        ],
-                      ],
-                    ),
-                  )),
+        body: PageBody(
+            child: _isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : _requests.isEmpty && _linkRequests.isEmpty
+                    ? _buildEmptyState()
+                    : RefreshIndicator.adaptive(
+                        onRefresh: _loadRequests,
+                        child: ListView(
+                          padding: const EdgeInsets.all(16),
+                          children: [
+                            if (_linkRequests.isNotEmpty) ...[
+                              _sectionHeader('Link My Dog requests'),
+                              for (final request in _linkRequests)
+                                _buildLinkRequestCard(request),
+                            ],
+                            if (_requests.isNotEmpty) ...[
+                              _sectionHeader('New Dog Booking Forms'),
+                              for (final request in _requests)
+                                _buildRequestCard(request),
+                            ],
+                          ],
+                        ),
+                      )),
       ),
     );
   }
@@ -495,7 +532,9 @@ class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
           Picon(PiconsDuotone.clipboardText, size: 64, color: Colors.grey[400]),
           const SizedBox(height: 16),
           Text(
-            widget.isStaff ? 'No booking forms or link requests yet' : 'Nothing here yet',
+            widget.isStaff
+                ? 'No booking forms or link requests yet'
+                : 'Nothing here yet',
             style: TextStyle(fontSize: 16, color: Colors.grey[600]),
             textAlign: TextAlign.center,
           ),
@@ -522,7 +561,9 @@ class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
       child: ExpansionTile(
         leading: Picon(PiconsDuotone.clipboardText, color: AppColors.primary),
         title: Text(
-          widget.isStaff ? '${request.ownerName} — ${request.dogNames}' : request.dogNames,
+          widget.isStaff
+              ? '${request.ownerName} — ${request.dogNames}'
+              : request.dogNames,
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
         subtitle: Row(
@@ -535,7 +576,10 @@ class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
               ),
               child: Text(
                 request.status.displayName,
-                style: TextStyle(color: statusColor, fontSize: 12, fontWeight: FontWeight.bold),
+                style: TextStyle(
+                    color: statusColor,
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold),
               ),
             ),
             const SizedBox(width: 8),
@@ -575,16 +619,21 @@ class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
                 children: [
                   Expanded(
                     child: OutlinedButton.icon(
-                      onPressed: _busyIntakeIds.contains(request.id) ? null : () => _deny(request),
+                      onPressed: _busyIntakeIds.contains(request.id)
+                          ? null
+                          : () => _deny(request),
                       icon: const Picon(PiconsDuotone.x, size: 18),
                       label: const Text('Deny'),
-                      style: OutlinedButton.styleFrom(foregroundColor: AppColors.error),
+                      style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.error),
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: ElevatedButton.icon(
-                      onPressed: _busyIntakeIds.contains(request.id) ? null : () => _approve(request),
+                      onPressed: _busyIntakeIds.contains(request.id)
+                          ? null
+                          : () => _approve(request),
                       icon: const Picon(PiconsDuotone.check, size: 18),
                       label: const Text('Approve'),
                     ),
@@ -593,10 +642,13 @@ class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
               )
             else
               OutlinedButton.icon(
-                onPressed: _busyIntakeIds.contains(request.id) ? null : () => _withdraw(request),
+                onPressed: _busyIntakeIds.contains(request.id)
+                    ? null
+                    : () => _withdraw(request),
                 icon: const Picon(PiconsDuotone.trash, size: 18),
                 label: const Text('Withdraw'),
-                style: OutlinedButton.styleFrom(foregroundColor: AppColors.error),
+                style:
+                    OutlinedButton.styleFrom(foregroundColor: AppColors.error),
               ),
           ],
         ],
@@ -629,7 +681,9 @@ class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
         initiallyExpanded: widget.isStaff && pending,
         leading: Picon(PiconsDuotone.link, color: AppColors.primary),
         title: Text(
-          widget.isStaff ? '${request.ownerName} — ${request.dogName}' : request.dogName,
+          widget.isStaff
+              ? '${request.ownerName} — ${request.dogName}'
+              : request.dogName,
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
         subtitle: Row(
@@ -642,7 +696,10 @@ class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
               ),
               child: Text(
                 request.status.displayName,
-                style: TextStyle(color: statusColor, fontSize: 12, fontWeight: FontWeight.bold),
+                style: TextStyle(
+                    color: statusColor,
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold),
               ),
             ),
             const SizedBox(width: 8),
@@ -677,7 +734,8 @@ class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
               style: TextStyle(fontSize: 13, color: Colors.grey[700]),
             ),
             const SizedBox(height: 6),
-            for (final candidate in request.candidates ?? const <LinkCandidate>[])
+            for (final candidate
+                in request.candidates ?? const <LinkCandidate>[])
               _buildCandidateTile(request, candidate, busy: busy),
             const SizedBox(height: 8),
             Row(
@@ -687,7 +745,8 @@ class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
                     onPressed: busy ? null : () => _denyLink(request),
                     icon: const Picon(PiconsDuotone.x, size: 18),
                     label: const Text('Deny'),
-                    style: OutlinedButton.styleFrom(foregroundColor: AppColors.error),
+                    style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.error),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -714,7 +773,8 @@ class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
     );
   }
 
-  Widget _buildCandidateTile(DogLinkRequest request, LinkCandidate candidate, {required bool busy}) {
+  Widget _buildCandidateTile(DogLinkRequest request, LinkCandidate candidate,
+      {required bool busy}) {
     final labels = candidate.matchLabels;
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
@@ -725,7 +785,8 @@ class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
         leading: DogPickerAvatar(imageUrl: candidate.profileImageUrl),
-        title: Text(candidate.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+        title: Text(candidate.name,
+            style: const TextStyle(fontWeight: FontWeight.bold)),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -744,14 +805,18 @@ class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
                   children: [
                     for (final label in labels)
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 1),
                         decoration: BoxDecoration(
                           color: AppColors.success.withOpacity(0.15),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
                           '$label matches',
-                          style: const TextStyle(fontSize: 10, color: AppColors.success, fontWeight: FontWeight.bold),
+                          style: const TextStyle(
+                              fontSize: 10,
+                              color: AppColors.success,
+                              fontWeight: FontWeight.bold),
                         ),
                       ),
                   ],
@@ -762,7 +827,10 @@ class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
         trailing: ElevatedButton(
           onPressed: busy
               ? null
-              : () => _linkTo(request, dogId: candidate.id, dogName: candidate.name, ownerName: candidate.ownerName),
+              : () => _linkTo(request,
+                  dogId: candidate.id,
+                  dogName: candidate.name,
+                  ownerName: candidate.ownerName),
           child: const Text('Link'),
         ),
       ),
@@ -796,10 +864,11 @@ class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
       if (dog.isSpayed) 'Spayed/neutered',
       if (dog.lastFleaTreatmentDate != null)
         'Flea treatment ${_formatDate(dog.lastFleaTreatmentDate)}',
-      if (dog.lastWormTreatmentDate != null) 'Wormed ${_formatDate(dog.lastWormTreatmentDate)}',
+      if (dog.lastWormTreatmentDate != null)
+        'Wormed ${_formatDate(dog.lastWormTreatmentDate)}',
       dog.scheduleType == ScheduleType.adHoc
           ? 'Ad hoc'
-          : '${dog.scheduleType.displayName}: ${dog.daysInDaycare.map((d) => d.displayName.substring(0, 3)).join(', ')}',
+          : '${dog.scheduleType.displayName}: ${dog.daysInDaycare.map((d) => d.displayName.substring(0, 3)).join(', ')}${dog.scheduleType == ScheduleType.fortnightly && dog.fortnightlyStartDate != null ? ' (starts week of ${_formatDate(dog.fortnightlyStartDate)})' : ''}',
     ];
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
@@ -815,7 +884,8 @@ class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
             children: [
               Picon(PiconsDuotone.pawPrint, size: 18, color: AppColors.primary),
               const SizedBox(width: 6),
-              Text(dog.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+              Text(dog.name,
+                  style: const TextStyle(fontWeight: FontWeight.bold)),
             ],
           ),
           const SizedBox(height: 4),
@@ -823,17 +893,20 @@ class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
           if (dog.foodInstructions?.isNotEmpty ?? false)
             Padding(
               padding: const EdgeInsets.only(top: 4),
-              child: Text('Food: ${dog.foodInstructions}', style: const TextStyle(fontSize: 13)),
+              child: Text('Food: ${dog.foodInstructions}',
+                  style: const TextStyle(fontSize: 13)),
             ),
           if (dog.medicalNotes?.isNotEmpty ?? false)
             Padding(
               padding: const EdgeInsets.only(top: 4),
-              child: Text('Medical: ${dog.medicalNotes}', style: const TextStyle(fontSize: 13)),
+              child: Text('Medical: ${dog.medicalNotes}',
+                  style: const TextStyle(fontSize: 13)),
             ),
           if (dog.registeredVet?.isNotEmpty ?? false)
             Padding(
               padding: const EdgeInsets.only(top: 4),
-              child: Text('Vet: ${dog.registeredVet}', style: const TextStyle(fontSize: 13)),
+              child: Text('Vet: ${dog.registeredVet}',
+                  style: const TextStyle(fontSize: 13)),
             ),
           // The form asks for the certificate; a missing one is worth a word
           // with the owner before approving, so it reads red.
@@ -843,9 +916,12 @@ class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Picon(
-                  dog.hasCertificate ? PiconsDuotone.certificate : PiconsDuotone.warningCircle,
+                  dog.hasCertificate
+                      ? PiconsDuotone.certificate
+                      : PiconsDuotone.warningCircle,
                   size: 16,
-                  color: dog.hasCertificate ? AppColors.success : AppColors.error,
+                  color:
+                      dog.hasCertificate ? AppColors.success : AppColors.error,
                 ),
                 const SizedBox(width: 6),
                 Expanded(
@@ -875,7 +951,9 @@ class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Picon(
-                    complete ? PiconsDuotone.sealCheck : PiconsDuotone.warningCircle,
+                    complete
+                        ? PiconsDuotone.sealCheck
+                        : PiconsDuotone.warningCircle,
                     size: 16,
                     color: complete ? AppColors.success : AppColors.error,
                   ),
@@ -894,7 +972,8 @@ class _BookingRequestsScreenState extends State<BookingRequestsScreen> {
               ),
             );
           }),
-          if (dog.enrichmentPlan != null && dog.enrichmentPlan!.trim().isNotEmpty)
+          if (dog.enrichmentPlan != null &&
+              dog.enrichmentPlan!.trim().isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Text('Enrichment: ${dog.enrichmentPlan!.trim()}',

@@ -24,7 +24,7 @@ logger = logging.getLogger(__name__)
 # Dog fields an owner may propose to change via a profile-change request. Used
 # both when building the request and when applying it on approval, so the
 # approval step can re-enforce the whitelist (defense in depth — B19).
-OWNER_EDITABLE_DOG_FIELDS = ['name', 'food_instructions', 'medical_notes', 'registered_vet', 'address', 'postcode', 'access_instructions', 'contact_number', 'emergency_contact_number', 'daycare_days', 'schedule_type', 'preferred_dropoff_time', 'sex', 'date_of_birth', 'last_vaccination_date', 'last_flea_treatment_date', 'last_worm_treatment_date', 'consents', 'enrichment_plan']
+OWNER_EDITABLE_DOG_FIELDS = ['name', 'food_instructions', 'medical_notes', 'registered_vet', 'address', 'postcode', 'access_instructions', 'contact_number', 'emergency_contact_number', 'daycare_days', 'schedule_type', 'fortnightly_start_date', 'preferred_dropoff_time', 'sex', 'date_of_birth', 'last_vaccination_date', 'last_flea_treatment_date', 'last_worm_treatment_date', 'consents', 'enrichment_plan']
 #: Of those, the ones a client must keep filled in: when a dog is hurt or a
 #: pickup goes wrong, staff can only act if a number is on file. Enforced on
 #: owner edits here (a change request may not blank them) and on the booking
@@ -238,7 +238,9 @@ def _date_request_days(instance):
     return days
 
 
-def _apply_schedule_change(dog, old_daycare_days, old_schedule_type, *, actor):
+def _apply_schedule_change(
+    dog, old_daycare_days, old_schedule_type, old_fortnightly_start_date, *, actor,
+):
     """After a dog's ``daycare_days``/``schedule_type`` were saved: release the
     weekdays it no longer comes on — roster entry *and* the future days already
     booked from it (``scheduling.release_dropped_weekdays``). A dog that became
@@ -254,6 +256,12 @@ def _apply_schedule_change(dog, old_daycare_days, old_schedule_type, *, actor):
         release_dropped_weekdays(dog, old_days, actor=actor)
         return
     release_dropped_weekdays(dog, old_days - new_days, actor=actor)
+    if (
+        old_schedule_type != dog.schedule_type
+        or old_fortnightly_start_date != dog.fortnightly_start_date
+    ):
+        from .scheduling import release_unscheduled_regular_assignments
+        release_unscheduled_regular_assignments(dog, actor=actor)
 
 
 def _validate_proposed_dog_changes(dog, proposed, context):
@@ -795,13 +803,11 @@ class DogViewSet(viewsets.ModelViewSet):
 
         my_dog_rows = list(
             Dog.objects.filter(Q(owner=request.user) | Q(additional_owners=request.user))
-            .distinct().values('id', 'name', 'daycare_days')
+            .distinct().values('id', 'name')
         )
         my_dogs = [{'id': d['id'], 'name': d['name']} for d in my_dog_rows]
         my_dog_ids = {d['id'] for d in my_dogs}
         name_by_id = {d['id']: d['name'] for d in my_dogs}
-        regular_days_by_id = {d['id']: set(d['daycare_days'] or []) for d in my_dog_rows}
-
         index = ScheduleIndex(start, end)
 
         # The approved stay behind each boarding day, so the app can say
@@ -858,7 +864,7 @@ class DogViewSet(viewsets.ModelViewSet):
                         # regular days — an extra day, drawn in its own colour.
                         'extra': (
                             dog_id not in boarding
-                            and day.isoweekday() not in regular_days_by_id[dog_id]
+                            and dog_id not in index.regular_dog_ids(day)
                         ),
                         'boarding_stay': (
                             stay_by_dog_day.get((dog_id, day)) if dog_id in boarding else None
@@ -1182,13 +1188,17 @@ class DogViewSet(viewsets.ModelViewSet):
         dog = serializer.instance
         old_daycare_days = list(dog.daycare_days or [])
         old_schedule_type = dog.schedule_type
+        old_fortnightly_start_date = dog.fortnightly_start_date
 
         serializer.save()
 
         dog.refresh_from_db()
         # Refresh cached pickup coordinates if the address changed.
         self._maybe_geocode(dog)
-        _apply_schedule_change(dog, old_daycare_days, old_schedule_type, actor=self.request.user)
+        _apply_schedule_change(
+            dog, old_daycare_days, old_schedule_type,
+            old_fortnightly_start_date, actor=self.request.user,
+        )
 
     @staticmethod
     def _unspayed_males_queryset():
@@ -1524,6 +1534,7 @@ class DogProfileChangeRequestViewSet(viewsets.ReadOnlyModelViewSet):
             # made a schedule change look like no change at all.
             old_daycare_days = list(dog.daycare_days or [])
             old_schedule_type = dog.schedule_type
+            old_fortnightly_start_date = dog.fortnightly_start_date
 
             # Apply proposed text/JSON field changes. Re-enforce the whitelist here
             # so a malformed/stale proposed_changes can never write a field an owner
@@ -1569,7 +1580,10 @@ class DogProfileChangeRequestViewSet(viewsets.ReadOnlyModelViewSet):
             dog.save()
 
             dog.refresh_from_db()
-            _apply_schedule_change(dog, old_daycare_days, old_schedule_type, actor=request.user)
+            _apply_schedule_change(
+                dog, old_daycare_days, old_schedule_type,
+                old_fortnightly_start_date, actor=request.user,
+            )
 
             # Mark as approved
             change_request.status = 'APPROVED'
@@ -3285,7 +3299,7 @@ class DailyDogAssignmentViewSet(viewsets.ModelViewSet):
         Returns the number of newly created rows. Skips:
           * CLOSED closure days
           * ad-hoc dogs (defensive — they should never have roster entries)
-          * dogs whose current ``daycare_days`` no longer include this weekday
+          * dogs whose weekly or fortnightly schedule excludes this date
           * dogs with an APPROVED CANCEL DateChangeRequest for this date
           * dogs that already have a DailyDogAssignment for this date
 
@@ -3316,10 +3330,31 @@ class DailyDogAssignmentViewSet(viewsets.ModelViewSet):
         boarding_created = materialize_boarding_for_date(target_date)
 
         weekday = target_date.isoweekday()
+        from .scheduling import (
+            ScheduleIndex, is_regular_day, release_unscheduled_regular_assignments,
+        )
+        regular_ids = ScheduleIndex(target_date, target_date).regular_dog_ids(target_date)
+
+        # Clear rows created under the former fortnightly=weekly behavior as
+        # soon as staff open that future date. Schedule changes also purge
+        # stale rows immediately; this handles pre-existing records lazily.
+        if target_date > timezone.localdate():
+            stale_dogs = {
+                row.dog_id: row.dog
+                for row in DailyDogAssignment.objects.filter(
+                    date=target_date,
+                    booking=DailyDogAssignment.BOOKING_REGULAR,
+                    from_boarding=False,
+                    status__in=('ASSIGNED', 'UNASSIGNED'),
+                ).select_related('dog')
+                if not is_regular_day(row.dog, target_date)
+            }
+            for dog in stale_dogs.values():
+                release_unscheduled_regular_assignments(dog)
 
         roster_entries = list(
             DogWeekdayPickup.objects
-            .filter(weekday=weekday)
+            .filter(weekday=weekday, dog_id__in=regular_ids)
             .select_related('dog', 'staff_member')
         )
         # (dog, roster entry or None) per dog id. Dogs the owner drives both
@@ -3331,11 +3366,10 @@ class DailyDogAssignmentViewSet(viewsets.ModelViewSet):
         owner_driven = (
             Dog.objects
             .filter(owner_brings_default=True, owner_collects_default=True)
-            .exclude(schedule_type='ad_hoc')
+            .filter(id__in=regular_ids)
         )
         for dog in owner_driven:
-            if weekday in (dog.daycare_days or []):
-                candidates.setdefault(dog.id, (dog, None))
+            candidates.setdefault(dog.id, (dog, None))
         if not candidates:
             return boarding_created
 
@@ -3354,9 +3388,7 @@ class DailyDogAssignmentViewSet(viewsets.ModelViewSet):
         added_ids = adds_by_date.get(target_date, set())
         to_create = []
         for dog, entry in candidates.values():
-            if dog.schedule_type == 'ad_hoc':
-                continue
-            if weekday not in (dog.daycare_days or []):
+            if dog.id not in regular_ids:
                 continue
             if dog.id in existing_dog_ids or dog.id in cancelled_dog_ids:
                 continue
@@ -4084,10 +4116,11 @@ class DailyDogAssignmentViewSet(viewsets.ModelViewSet):
         list staff see) and ``auto_assign`` (what gets a driver), so the
         button can never act on a dog the list doesn't show. Call
         ``_materialize_roster_for_date`` first."""
-        day_number = target_date.isoweekday()  # Monday=1, Sunday=7
-
-        # Dogs with this weekday in their daycare_days
-        daycare_dogs = Dog.objects.filter(daycare_days__contains=[day_number])
+        from .scheduling import ScheduleIndex
+        # Exact scheduled dates account for each dog's fortnightly anchor.
+        daycare_dogs = Dog.objects.filter(
+            id__in=ScheduleIndex(target_date, target_date).regular_dog_ids(target_date)
+        )
 
         # Dogs with approved boarding that spans the target date
         boarding_dogs = Dog.objects.filter(
@@ -4194,7 +4227,7 @@ class DailyDogAssignmentViewSet(viewsets.ModelViewSet):
             # the dog regularly comes: an extra day is a one-off, and a roster
             # entry for it would sit unused until the owner one day added
             # that weekday — and then silently decide the driver.
-            if is_regular_day(dog, weekday) and not is_past:
+            if is_regular_day(dog, target_date) and not is_past:
                 existing = DogWeekdayPickup.objects.filter(dog=dog, weekday=weekday).first()
                 if existing is None:
                     DogWeekdayPickup.objects.create(
@@ -4215,7 +4248,7 @@ class DailyDogAssignmentViewSet(viewsets.ModelViewSet):
                 )
                 if was_created:
                     created.append(assignment)
-                    if not is_regular_day(dog, weekday):
+                    if not is_regular_day(dog, target_date):
                         newly_in.append(assignment)
                 elif assignment.status in ('REMOVED', 'UNASSIGNED') or assignment.staff_member_id is None:
                     # No driver on a row that is otherwise live (its driver's
@@ -4407,7 +4440,7 @@ class DailyDogAssignmentViewSet(viewsets.ModelViewSet):
         if scope == 'from_now_on':
             weekday = assignment.date.isoweekday()
             dog = assignment.dog
-            if is_regular_day(dog, weekday):
+            if is_regular_day(dog, assignment.date):
                 DogWeekdayPickup.objects.update_or_create(
                     dog=dog,
                     weekday=weekday,
@@ -8106,6 +8139,7 @@ class IntakeRequestViewSet(viewsets.ModelViewSet):
                         emergency_contact_number=instance.emergency_contact_number,
                         daycare_days=intake_dog.daycare_days,
                         schedule_type=intake_dog.schedule_type,
+                        fortnightly_start_date=intake_dog.fortnightly_start_date,
                         last_vaccination_date=intake_dog.last_vaccination_date,
                         last_flea_treatment_date=intake_dog.last_flea_treatment_date,
                         last_worm_treatment_date=intake_dog.last_worm_treatment_date,

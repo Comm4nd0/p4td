@@ -330,7 +330,7 @@ def previous_month(year, month):
 
 def booked_days_for_month(year, month, regular_only=False):
     """``{dog: [(date, owner_transport), ...]}`` — every day each dog is booked
-    in for the month, as the roster stands now: its regular weekly days plus
+    in for the month, as the roster stands now: its scheduled days plus
     approved additions, minus approved cancellations, staff removals and
     CLOSED closure days (``ScheduleIndex``), and minus days inside an approved
     boarding stay (the boarding charge covers those). ``owner_transport``
@@ -355,7 +355,7 @@ def booked_days_for_month(year, month, regular_only=False):
             closure = index.closure(day)
             if closure and closure.closure_type == 'CLOSED':
                 return set()
-            return (index.weekday_dogs.get(day.isoweekday(), set()) | index.adds_by_date.get(day, set())) \
+            return (index.regular_dog_ids(day) | index.adds_by_date.get(day, set())) \
                 - index.cancels_by_date.get(day, set())
         return index.attending_dog_ids(day)
 

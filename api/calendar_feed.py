@@ -57,12 +57,11 @@ def feed_events(user, today):
     """(uid, summary, first day, last day) for the user's dogs, by date."""
     dogs = list(
         Dog.objects.filter(Q(owner=user) | Q(additional_owners=user))
-        .distinct().values('id', 'name', 'daycare_days')
+        .distinct().values('id', 'name')
     )
     if not dogs:
         return []
     names = {dog['id']: dog['name'] for dog in dogs}
-    regular_days = {dog['id']: set(dog['daycare_days'] or []) for dog in dogs}
     start = today - timedelta(days=DAYS_BACK)
     end = today + timedelta(days=DAYS_AHEAD)
 
@@ -88,7 +87,7 @@ def feed_events(user, today):
         for dog_id in sorted(names.keys() & index.attending_dog_ids(day)):
             if dog_id in boarding:
                 continue  # Part of the stay's own event.
-            extra = day.isoweekday() not in regular_days[dog_id]
+            extra = dog_id not in index.regular_dog_ids(day)
             events.append((
                 f'daycare-{dog_id}-{day.isoformat()}@p4td',
                 f'{names[dog_id]} – Daycare{" (extra day)" if extra else ""}',

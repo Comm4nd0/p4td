@@ -91,7 +91,7 @@ class DogAdmin(admin.ModelAdmin):
             'fields': ('sex', 'date_of_birth', 'is_spayed'),
         }),
         ('Daycare', {
-            'fields': ('daycare_days', 'schedule_type'),
+            'fields': ('daycare_days', 'schedule_type', 'fortnightly_start_date'),
         }),
         ('Transport', {
             'fields': (

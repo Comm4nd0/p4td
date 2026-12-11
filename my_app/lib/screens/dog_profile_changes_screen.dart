@@ -14,7 +14,8 @@ class DogProfileChangesScreen extends StatefulWidget {
   const DogProfileChangesScreen({super.key});
 
   @override
-  State<DogProfileChangesScreen> createState() => _DogProfileChangesScreenState();
+  State<DogProfileChangesScreen> createState() =>
+      _DogProfileChangesScreenState();
 }
 
 class _DogProfileChangesScreenState extends State<DogProfileChangesScreen> {
@@ -30,12 +31,24 @@ class _DogProfileChangesScreenState extends State<DogProfileChangesScreen> {
   }
 
   Future<void> _loadRequests() async {
-    setState(() { _loading = true; _error = null; });
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
-      final requests = await _dataService.getDogProfileChangeRequests(status: 'PENDING');
-      if (mounted) setState(() { _requests = requests; _loading = false; });
+      final requests =
+          await _dataService.getDogProfileChangeRequests(status: 'PENDING');
+      if (mounted)
+        setState(() {
+          _requests = requests;
+          _loading = false;
+        });
     } catch (e) {
-      if (mounted) setState(() { _error = e.toString(); _loading = false; });
+      if (mounted)
+        setState(() {
+          _error = e.toString();
+          _loading = false;
+        });
     }
   }
 
@@ -65,9 +78,12 @@ class _DogProfileChangesScreenState extends State<DogProfileChangesScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Reject Changes?'),
-        content: Text('Reject the proposed changes to ${cr.dogName}\'s profile?'),
+        content:
+            Text('Reject the proposed changes to ${cr.dogName}\'s profile?'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel')),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: Colors.red),
             onPressed: () => Navigator.pop(ctx, true),
@@ -104,40 +120,49 @@ class _DogProfileChangesScreenState extends State<DogProfileChangesScreen> {
       appBar: AppBar(
         title: const Text('Profile Change Requests'),
       ),
-      body: PageBody(child: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
-              ? Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Picon(PiconsDuotone.warningCircle, size: 48, color: Colors.red),
-                      const SizedBox(height: 8),
-                      Text(_error!, style: TextStyle(color: Colors.grey[600])),
-                      const SizedBox(height: 16),
-                      OutlinedButton(onPressed: _loadRequests, child: const Text('Retry')),
-                    ],
-                  ),
-                )
-              : _requests.isEmpty
+      body: PageBody(
+          child: _loading
+              ? const Center(child: CircularProgressIndicator())
+              : _error != null
                   ? Center(
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Picon(PiconsDuotone.checkCircle, size: 56, color: Colors.green),
-                          const SizedBox(height: 12),
-                          Text('No pending changes', style: TextStyle(fontSize: 16, color: Colors.grey[600])),
+                          Picon(PiconsDuotone.warningCircle,
+                              size: 48, color: Colors.red),
+                          const SizedBox(height: 8),
+                          Text(_error!,
+                              style: TextStyle(color: Colors.grey[600])),
+                          const SizedBox(height: 16),
+                          OutlinedButton(
+                              onPressed: _loadRequests,
+                              child: const Text('Retry')),
                         ],
                       ),
                     )
-                  : RefreshIndicator.adaptive(
-                      onRefresh: _loadRequests,
-                      child: ListView.builder(
-                        padding: const EdgeInsets.all(16),
-                        itemCount: _requests.length,
-                        itemBuilder: (context, index) => _buildRequestCard(_requests[index]),
-                      ),
-                    )),
+                  : _requests.isEmpty
+                      ? Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Picon(PiconsDuotone.checkCircle,
+                                  size: 56, color: Colors.green),
+                              const SizedBox(height: 12),
+                              Text('No pending changes',
+                                  style: TextStyle(
+                                      fontSize: 16, color: Colors.grey[600])),
+                            ],
+                          ),
+                        )
+                      : RefreshIndicator.adaptive(
+                          onRefresh: _loadRequests,
+                          child: ListView.builder(
+                            padding: const EdgeInsets.all(16),
+                            itemCount: _requests.length,
+                            itemBuilder: (context, index) =>
+                                _buildRequestCard(_requests[index]),
+                          ),
+                        )),
     );
   }
 
@@ -159,7 +184,9 @@ class _DogProfileChangesScreenState extends State<DogProfileChangesScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(cr.dogName, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                      Text(cr.dogName,
+                          style: const TextStyle(
+                              fontSize: 18, fontWeight: FontWeight.bold)),
                       const SizedBox(height: 2),
                       Text(
                         'Requested by ${cr.requestedByName}',
@@ -198,7 +225,8 @@ class _DogProfileChangesScreenState extends State<DogProfileChangesScreen> {
                     onPressed: () => _approve(cr),
                     icon: Picon(PiconsDuotone.check, size: 18),
                     label: const Text('Approve'),
-                    style: FilledButton.styleFrom(backgroundColor: Colors.green),
+                    style:
+                        FilledButton.styleFrom(backgroundColor: Colors.green),
                   ),
                 ),
               ],
@@ -272,6 +300,7 @@ class _DogProfileChangesScreenState extends State<DogProfileChangesScreen> {
       'emergency_contact_number': 'Emergency Contact Number',
       'daycare_days': 'Daycare Days',
       'schedule_type': 'Schedule Type',
+      'fortnightly_start_date': 'First Attendance Week',
       'last_flea_treatment_date': 'Last Flea Treatment',
       'last_worm_treatment_date': 'Last Worm Treatment',
       'consents': 'Consents',
@@ -284,11 +313,19 @@ class _DogProfileChangesScreenState extends State<DogProfileChangesScreen> {
 
       if (entry.key == 'daycare_days' && entry.value is List) {
         final dayMap = {1: 'Mon', 2: 'Tue', 3: 'Wed', 4: 'Thu', 5: 'Fri'};
-        final days = (entry.value as List).map((d) => dayMap[d] ?? '?').toList();
+        final days =
+            (entry.value as List).map((d) => dayMap[d] ?? '?').toList();
         value = days.isEmpty ? 'None' : days.join(', ');
       } else if (entry.key == 'schedule_type') {
-        final typeMap = {'weekly': 'Weekly', 'fortnightly': 'Fortnightly', 'ad_hoc': 'Ad Hoc'};
+        final typeMap = {
+          'weekly': 'Weekly',
+          'fortnightly': 'Fortnightly',
+          'ad_hoc': 'Ad Hoc'
+        };
         value = typeMap[entry.value] ?? entry.value.toString();
+      } else if (entry.key == 'fortnightly_start_date') {
+        final date = DateTime.tryParse(entry.value?.toString() ?? '');
+        value = date == null ? '(cleared)' : ukLongDate(date);
       } else if (entry.key == 'consents') {
         // The whole set is sent; show what it says, item by item.
         value = consentListing(parseConsents(entry.value));
@@ -384,7 +421,8 @@ class _DogProfileChangesScreenState extends State<DogProfileChangesScreen> {
               ),
               Picon(PiconsDuotone.arrowRight, size: 16, color: Colors.red),
               const SizedBox(width: 6),
-              Text('Remove', style: TextStyle(color: Colors.red[700], fontSize: 13)),
+              Text('Remove',
+                  style: TextStyle(color: Colors.red[700], fontSize: 13)),
             ],
           ),
         ),

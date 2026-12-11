@@ -34,6 +34,7 @@ class CacheService {
   // migration (old un-enveloped keys are deleted in [init]).
   static const _dogsKey = 'dogs_v2';
   static const _profileKey = 'profile_v2';
+  static const _intakeDraftKey = 'owner_intake_draft_v1';
   static const _legacyKeys = ['dogs', 'profile'];
 
   Box? _box;
@@ -93,7 +94,8 @@ class CacheService {
         if (decoded.length == 32) key = decoded;
       }
     } catch (e) {
-      debugPrint('CacheService: stored cache key unreadable, making a new one: $e');
+      debugPrint(
+          'CacheService: stored cache key unreadable, making a new one: $e');
     }
     if (key == null) {
       key = Hive.generateSecureKey();
@@ -173,7 +175,8 @@ class CacheService {
   ///
   /// [session] is [CacheService.session] as read before the fetch; a write for
   /// a session that has since ended is dropped (see [session]).
-  Future<void> cacheDogs(List<Map<String, dynamic>> dogsJson, {int? session}) async {
+  Future<void> cacheDogs(List<Map<String, dynamic>> dogsJson,
+      {int? session}) async {
     if (!_isCurrent(session)) return;
     await _putEntry(_dogsKey, dogsJson);
   }
@@ -193,12 +196,33 @@ class CacheService {
 
   // ── Profile ─────────────────────────────────────────────────────
 
-  Future<void> cacheProfile(Map<String, dynamic> profileJson, {int? session}) async {
+  Future<void> cacheProfile(Map<String, dynamic> profileJson,
+      {int? session}) async {
     if (!_isCurrent(session)) return;
     await _putEntry(_profileKey, profileJson);
   }
 
   Map<String, dynamic>? getCachedProfile() => getCachedProfileEntry()?.data;
+
+  /// Save the owner's in-progress new-dog form in the encrypted local cache.
+  /// The form can contain contact details and care notes, so it shares the
+  /// same encrypted Hive box as the other personal data cache.
+  Future<void> saveIntakeDraft(Map<String, dynamic> draft,
+      {int? session}) async {
+    if (!_isCurrent(session)) return;
+    await _put(_intakeDraftKey, draft);
+  }
+
+  /// Current owner's unfinished intake form, if one was saved.
+  Map<String, dynamic>? getIntakeDraft() {
+    final value = _get(_intakeDraftKey);
+    return value is Map ? Map<String, dynamic>.from(value) : null;
+  }
+
+  Future<void> clearIntakeDraft({int? session}) async {
+    if (!_isCurrent(session) || _box == null) return;
+    await _box!.delete(_intakeDraftKey);
+  }
 
   /// Cached profile with the time it was stored, or null if no cache.
   CachedEntry<Map<String, dynamic>>? getCachedProfileEntry() {
@@ -224,13 +248,16 @@ class CacheService {
   /// their route offline. Prunes entries dated more than 2 days in the past —
   /// the offline use case is today ± 1; history is reviewed online.
   Future<void> cacheAssignments(
-      DateTime date, List<Map<String, dynamic>> assignmentsJson, {int? session}) async {
+      DateTime date, List<Map<String, dynamic>> assignmentsJson,
+      {int? session}) async {
     if (_box == null || !_isCurrent(session)) return;
     await _putEntry(_assignmentsKey(date), assignmentsJson);
-    final cutoff = _assignmentsKey(DateTime.now().subtract(const Duration(days: 2)));
+    final cutoff =
+        _assignmentsKey(DateTime.now().subtract(const Duration(days: 2)));
     final stale = _box!.keys
         .whereType<String>()
-        .where((k) => k.startsWith(_assignmentsPrefix) && k.compareTo(cutoff) < 0)
+        .where(
+            (k) => k.startsWith(_assignmentsPrefix) && k.compareTo(cutoff) < 0)
         .toList();
     for (final key in stale) {
       await _box!.delete(key);
@@ -250,7 +277,8 @@ class CacheService {
   // ── Feed ────────────────────────────────────────────────────────
 
   /// Cache the most recent feed posts (capped at 20).
-  Future<void> cacheFeed(List<Map<String, dynamic>> feedJson, {int? session}) async {
+  Future<void> cacheFeed(List<Map<String, dynamic>> feedJson,
+      {int? session}) async {
     if (!_isCurrent(session)) return;
     await _put(_feedKey, feedJson.take(20).toList());
   }
@@ -266,7 +294,8 @@ class CacheService {
   static const _sortPrefPrefix = 'sort_pref_';
 
   /// Save the user's chosen sort option for a given screen.
-  Future<void> cacheSortPreference(String screenKey, String sortOptionName) async {
+  Future<void> cacheSortPreference(
+      String screenKey, String sortOptionName) async {
     if (_box == null) return;
     await _box!.put('$_sortPrefPrefix$screenKey', sortOptionName);
   }

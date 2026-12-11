@@ -218,19 +218,24 @@ class Dog {
   final String? foodInstructions;
   final String? medicalNotes;
   final String? registeredVet;
+
   /// Day-to-day contact number for this dog's household.
   final String? contactNumber;
+
   /// Emergency contact if the main number doesn't answer (may include a name).
   final String? emergencyContactNumber;
   final String? address;
+
   /// UK postcode of the pickup address; drives placement on the staff map.
   final String? postcode;
   final String? accessInstructions;
+
   /// Up to [DogAddress.maxPerDog] other places the dog can be collected from
   /// or taken home to on a given day; [address] stays the default.
   final List<DogAddress> alternativeAddresses;
   final String? vanPlacement;
   final String? generalNotes;
+
   /// Cached pickup coordinates (geocoded server-side from [postcode]/[address]). Null when
   /// the dog has no address or couldn't be geocoded — shown at base on the map.
   final double? latitude;
@@ -247,23 +252,29 @@ class Dog {
   final List<OwnerDetails> additionalOwners;
   final DropoffTime? preferredDropoffTime;
   final ScheduleType scheduleType;
+  final DateTime? fortnightlyStartDate;
   final bool ownerBringsDefault;
   final bool ownerCollectsDefault;
   final TimeOfDay? ownerBringsDefaultTime;
   final TimeOfDay? ownerCollectsDefaultTime;
   final DogSex? sex;
   final DateTime? dateOfBirth;
+
   /// When the dog was last vaccinated (auto-advanced by vaccination records).
   final DateTime? lastVaccinationDate;
+
   /// Server-computed: last vaccination was more than a year ago.
   final bool vaccinationOverdue;
+
   /// Server-computed (`certificate_status`): whether the vet's certificate on
   /// file evidences a vaccination within the last year — 'MISSING', 'EXPIRED'
   /// or 'OK'. Defaults to OK so an older server never makes the app nag.
   final String certificateStatus;
+
   /// Since when a certificate has been needed; null when [certificateStatus]
   /// is OK.
   final DateTime? certificateNeededSince;
+
   /// Server-computed (`missing_details`): the licence details from the
   /// booking form the owner still owes — keys of [licenceDetailLabels]. A
   /// detail sent in a profile change staff haven't decided is not owed; it
@@ -271,22 +282,28 @@ class Dog {
   /// it never makes the app nag.
   final List<String> missingDetails;
   final List<String> detailsAwaitingApproval;
+
   /// When the dog was last treated for fleas / wormed, as the owner gave it.
   final DateTime? lastFleaTreatmentDate;
   final DateTime? lastWormTreatmentDate;
+
   /// The owner's answers to the licence consents (`models/consents.dart`):
   /// key → yes/no, a missing key unanswered.
   final Map<String, bool> consents;
+
   /// Licence condition 7.1: the enrichment programme agreed with the owner.
   final String? enrichmentPlan;
   final bool isSpayed;
+
   /// Payment-manager override of the per-day daycare rate. Null = the
   /// standard tier for how many days a week the dog is booked in.
   final double? dailyRate;
+
   /// Upcoming dates staff have removed the dog from (server-side REMOVED
   /// assignments with no matching cancellation request). The profile drops
   /// these from the dog's upcoming booked dates so it matches the dashboard.
   final List<DateTime> cancelledDates;
+
   /// Upcoming dates the dog is on the day's board (any non-REMOVED
   /// assignment). Assigning a dog to a staff member books it in exactly like
   /// an extra day, so the profile adds these to the dog's booked dates.
@@ -316,6 +333,7 @@ class Dog {
     this.additionalOwners = const [],
     this.preferredDropoffTime,
     this.scheduleType = ScheduleType.weekly,
+    this.fortnightlyStartDate,
     this.ownerBringsDefault = false,
     this.ownerCollectsDefault = false,
     this.ownerBringsDefaultTime,
@@ -341,7 +359,8 @@ class Dog {
   /// Reads a `daycare_days` list as the API sends it: [weekdays] for Monday to
   /// Friday, [others] for any other day number the server accepts (6, 7).
   /// Anything that isn't a day number at all is ignored.
-  static ({List<Weekday> weekdays, List<int> others}) parseDaycareDays(dynamic value) {
+  static ({List<Weekday> weekdays, List<int> others}) parseDaycareDays(
+      dynamic value) {
     final weekdays = <Weekday>[];
     final others = <int>[];
     if (value is List) {
@@ -362,7 +381,8 @@ class Dog {
   /// The `daycare_days` value to send for [days]: their numbers plus the
   /// weekend days this dog already had, in order.
   List<int> daycareDayNumbers(Iterable<Weekday> days) =>
-      {...days.map((d) => d.dayNumber), ...otherDaycareDayNumbers}.toList()..sort();
+      {...days.map((d) => d.dayNumber), ...otherDaycareDayNumbers}.toList()
+        ..sort();
 
   /// A dog as every dog endpoint serves it — the list, the detail, and the
   /// reply to a create, an update or an owner change. One parser for all of
@@ -388,7 +408,8 @@ class Dog {
       address: json['address'],
       postcode: json['postcode'],
       accessInstructions: json['access_instructions'],
-      alternativeAddresses: DogAddress.listFromJson(json['alternative_addresses']),
+      alternativeAddresses:
+          DogAddress.listFromJson(json['alternative_addresses']),
       vanPlacement: json['van_placement'],
       generalNotes: json['general_notes'],
       latitude: parseApiDouble(json['latitude']),
@@ -404,12 +425,15 @@ class Dog {
               .map((o) => OwnerDetails.fromJson(Map<String, dynamic>.from(o)))
               .toList()
           : const [],
-      preferredDropoffTime: DropoffTimeExtension.fromApiValue(json['preferred_dropoff_time']),
+      preferredDropoffTime:
+          DropoffTimeExtension.fromApiValue(json['preferred_dropoff_time']),
       scheduleType: ScheduleTypeExtension.fromApiValue(json['schedule_type']),
+      fortnightlyStartDate: parseApiDate(json['fortnightly_start_date']),
       ownerBringsDefault: json['owner_brings_default'] ?? false,
       ownerCollectsDefault: json['owner_collects_default'] ?? false,
       ownerBringsDefaultTime: parseApiTime(json['owner_brings_default_time']),
-      ownerCollectsDefaultTime: parseApiTime(json['owner_collects_default_time']),
+      ownerCollectsDefaultTime:
+          parseApiTime(json['owner_collects_default_time']),
       sex: parseDogSex(json['sex']),
       dateOfBirth: parseApiDate(json['date_of_birth']),
       lastVaccinationDate: parseApiDate(json['last_vaccination_date']),
@@ -482,6 +506,8 @@ class Dog {
     List<OwnerDetails>? additionalOwners,
     DropoffTime? preferredDropoffTime,
     ScheduleType? scheduleType,
+    DateTime? fortnightlyStartDate,
+    bool clearFortnightlyStartDate = false,
     bool? ownerBringsDefault,
     bool? ownerCollectsDefault,
     TimeOfDay? ownerBringsDefaultTime,
@@ -512,7 +538,8 @@ class Dog {
       medicalNotes: medicalNotes ?? this.medicalNotes,
       registeredVet: registeredVet ?? this.registeredVet,
       contactNumber: contactNumber ?? this.contactNumber,
-      emergencyContactNumber: emergencyContactNumber ?? this.emergencyContactNumber,
+      emergencyContactNumber:
+          emergencyContactNumber ?? this.emergencyContactNumber,
       address: address ?? this.address,
       postcode: postcode ?? this.postcode,
       accessInstructions: accessInstructions ?? this.accessInstructions,
@@ -522,25 +549,35 @@ class Dog {
       latitude: latitude ?? this.latitude,
       longitude: longitude ?? this.longitude,
       daysInDaycare: daysInDaycare ?? this.daysInDaycare,
-      otherDaycareDayNumbers: otherDaycareDayNumbers ?? this.otherDaycareDayNumbers,
+      otherDaycareDayNumbers:
+          otherDaycareDayNumbers ?? this.otherDaycareDayNumbers,
       ownerDetails: ownerDetails ?? this.ownerDetails,
       additionalOwners: additionalOwners ?? this.additionalOwners,
       preferredDropoffTime: preferredDropoffTime ?? this.preferredDropoffTime,
       scheduleType: scheduleType ?? this.scheduleType,
+      fortnightlyStartDate: clearFortnightlyStartDate
+          ? null
+          : fortnightlyStartDate ?? this.fortnightlyStartDate,
       ownerBringsDefault: ownerBringsDefault ?? this.ownerBringsDefault,
       ownerCollectsDefault: ownerCollectsDefault ?? this.ownerCollectsDefault,
-      ownerBringsDefaultTime: ownerBringsDefaultTime ?? this.ownerBringsDefaultTime,
-      ownerCollectsDefaultTime: ownerCollectsDefaultTime ?? this.ownerCollectsDefaultTime,
+      ownerBringsDefaultTime:
+          ownerBringsDefaultTime ?? this.ownerBringsDefaultTime,
+      ownerCollectsDefaultTime:
+          ownerCollectsDefaultTime ?? this.ownerCollectsDefaultTime,
       sex: sex ?? this.sex,
       dateOfBirth: dateOfBirth ?? this.dateOfBirth,
       lastVaccinationDate: lastVaccinationDate ?? this.lastVaccinationDate,
       vaccinationOverdue: vaccinationOverdue ?? this.vaccinationOverdue,
       certificateStatus: certificateStatus ?? this.certificateStatus,
-      certificateNeededSince: certificateNeededSince ?? this.certificateNeededSince,
+      certificateNeededSince:
+          certificateNeededSince ?? this.certificateNeededSince,
       missingDetails: missingDetails ?? this.missingDetails,
-      detailsAwaitingApproval: detailsAwaitingApproval ?? this.detailsAwaitingApproval,
-      lastFleaTreatmentDate: lastFleaTreatmentDate ?? this.lastFleaTreatmentDate,
-      lastWormTreatmentDate: lastWormTreatmentDate ?? this.lastWormTreatmentDate,
+      detailsAwaitingApproval:
+          detailsAwaitingApproval ?? this.detailsAwaitingApproval,
+      lastFleaTreatmentDate:
+          lastFleaTreatmentDate ?? this.lastFleaTreatmentDate,
+      lastWormTreatmentDate:
+          lastWormTreatmentDate ?? this.lastWormTreatmentDate,
       consents: consents ?? this.consents,
       enrichmentPlan: enrichmentPlan ?? this.enrichmentPlan,
       isSpayed: isSpayed ?? this.isSpayed,

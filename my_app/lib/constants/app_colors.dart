@@ -46,7 +46,7 @@ class AppColors {
   static const Color warning = Color(0xFFEF6C00); // orange
   static const Color info = Color(0xFF165144); // brand teal (replaces blue)
 
-  /// Extra days booked on top of a dog's regular weekdays, on every calendar.
+  /// Extra days booked outside a dog's recurring schedule, on every calendar.
   /// A bright teal, well clear of the deep brand teal used for daycare.
   static const Color extraDay = Color(0xFF00A5B5);
 
@@ -147,9 +147,15 @@ class AppColors {
     return base.copyWith(
       // Large Title / Title 1 / Title 2 / Title 3
       headlineLarge: base.headlineLarge!.copyWith(
-          fontSize: 34, fontWeight: FontWeight.w700, letterSpacing: -0.4, height: 1.2),
+          fontSize: 34,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.4,
+          height: 1.2),
       headlineMedium: base.headlineMedium!.copyWith(
-          fontSize: 28, fontWeight: FontWeight.w700, letterSpacing: -0.4, height: 1.2),
+          fontSize: 28,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.4,
+          height: 1.2),
       headlineSmall: base.headlineSmall!.copyWith(
           fontSize: 22, fontWeight: FontWeight.w600, letterSpacing: -0.3),
       titleLarge: base.titleLarge!.copyWith(
@@ -160,10 +166,10 @@ class AppColors {
       titleSmall: base.titleSmall!.copyWith(
           fontSize: 15, fontWeight: FontWeight.w600, letterSpacing: -0.2),
       // Body / Subhead / Footnote
-      bodyLarge: base.bodyLarge!.copyWith(
-          fontSize: 17, letterSpacing: -0.4, height: 1.3),
-      bodyMedium: base.bodyMedium!.copyWith(
-          fontSize: 15, letterSpacing: -0.2, height: 1.3),
+      bodyLarge: base.bodyLarge!
+          .copyWith(fontSize: 17, letterSpacing: -0.4, height: 1.3),
+      bodyMedium: base.bodyMedium!
+          .copyWith(fontSize: 15, letterSpacing: -0.2, height: 1.3),
       bodySmall: base.bodySmall!.copyWith(fontSize: 13, letterSpacing: -0.1),
       // Button / Caption 1 / Caption 2
       labelLarge: base.labelLarge!.copyWith(

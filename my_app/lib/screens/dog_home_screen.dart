@@ -35,7 +35,8 @@ import '../constants/app_colors.dart';
 import '../widgets/page_body.dart';
 import '../widgets/owner_picker.dart';
 import '../widgets/app_sheets.dart';
-import '../widgets/boarding_request_card.dart' show promptBoardingChangeDeclineReason;
+import '../widgets/boarding_request_card.dart'
+    show promptBoardingChangeDeclineReason;
 import 'request_boarding_screen.dart';
 import '../widgets/day_span.dart';
 
@@ -56,6 +57,7 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
   bool _loadingRequests = false;
   List<BoardingRequest> _boardingRequests = [];
   bool _loadingBoardingRequests = false;
+
   /// Staff with can_manage_boarding may edit a stay's dates here and review
   /// an owner's requested change; other staff can only cancel.
   bool _canManageBoarding = false;
@@ -71,6 +73,7 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
   // The vet's certificates behind the vaccination date. Private files: listed
   // here, opened through the token-checked viewer, never by URL.
   List<VaccinationCertificate> _certificates = [];
+
   /// Set after the attach sheet was used from here, so an EXPIRED dog
   /// stops reading as expired before the profile is refetched.
   bool _certificateAddedHere = false;
@@ -89,7 +92,7 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
   Map<DateTime, InvoiceCoverage>? _invoiceCoverage;
 
   // The three loads the calendar is drawn from. When one fails the calendar
-  // falls back to the regular weekdays alone — a cancelled day reads as
+  // falls back to the recurring schedule alone — a cancelled day reads as
   // booked, an extra day is missing — so the screen has to say so.
   bool _requestsFailed = false;
   bool _boardDatesFailed = false;
@@ -125,7 +128,8 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
     if (!mounted) return;
     setState(() => _loadingLastChange = true);
     try {
-      final entries = await _dataService.getDogChangeLogs(dogId: _dog.id, limit: 1);
+      final entries =
+          await _dataService.getDogChangeLogs(dogId: _dog.id, limit: 1);
       if (mounted) {
         setState(() {
           _lastChange = entries.firstOrNull;
@@ -139,7 +143,8 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
 
   Future<void> _loadCertificates() async {
     try {
-      final certificates = await _dataService.getVaccinationCertificates(_dog.id);
+      final certificates =
+          await _dataService.getVaccinationCertificates(_dog.id);
       // Removal is the uploader's or staff's; the viewer needs to know who we are.
       _myUserId ??= (await _dataService.getProfile()).userId;
       if (mounted) setState(() => _certificates = certificates);
@@ -154,7 +159,8 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
       MaterialPageRoute(
         builder: (_) => VaccinationCertificateScreen(
           certificate: certificate,
-          canRemove: certificate.canBeRemovedBy(userId: _myUserId, isStaff: widget.isStaff),
+          canRemove: certificate.canBeRemovedBy(
+              userId: _myUserId, isStaff: widget.isStaff),
         ),
       ),
     );
@@ -183,7 +189,8 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
   /// is always shown.
   Widget _buildCertificatesBlock() {
     final missing = _certificates.isEmpty;
-    final needs = missing || (_dog.certificateExpired && !_certificateAddedHere);
+    final needs =
+        missing || (_dog.certificateExpired && !_certificateAddedHere);
     final color = needs ? AppColors.error : AppColors.primary;
     return Container(
       width: double.infinity,
@@ -202,7 +209,8 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
               Picon(PiconsDuotone.certificate, size: 16, color: color),
               const SizedBox(width: 6),
               Text('Vaccination certificates',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: color)),
+                  style: TextStyle(
+                      fontSize: 12, fontWeight: FontWeight.bold, color: color)),
             ],
           ),
           if (needs)
@@ -232,7 +240,9 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
                 onPressed: _attachCertificate,
                 icon: const Picon(PiconsDuotone.paperclip, size: 16),
                 label: const Text('Attach certificate'),
-                style: TextButton.styleFrom(foregroundColor: color, visualDensity: VisualDensity.compact),
+                style: TextButton.styleFrom(
+                    foregroundColor: color,
+                    visualDensity: VisualDensity.compact),
               ),
             ),
         ],
@@ -265,7 +275,8 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
               Picon(PiconsDuotone.sealCheck, size: 16, color: color),
               const SizedBox(width: 6),
               Text('Licence details',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: color)),
+                  style: TextStyle(
+                      fontSize: 12, fontWeight: FontWeight.bold, color: color)),
             ],
           ),
           if (owed.isNotEmpty)
@@ -295,7 +306,9 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
                 onPressed: _openingEdit ? null : _editDog,
                 icon: const Picon(PiconsDuotone.pencilSimple, size: 16),
                 label: const Text('Add details'),
-                style: TextButton.styleFrom(foregroundColor: color, visualDensity: VisualDensity.compact),
+                style: TextButton.styleFrom(
+                    foregroundColor: color,
+                    visualDensity: VisualDensity.compact),
               ),
             ),
         ],
@@ -414,7 +427,8 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
         ),
         child: Row(
           children: [
-            const Picon(PiconsDuotone.warning, size: 18, color: AppColors.warning),
+            const Picon(PiconsDuotone.warning,
+                size: 18, color: AppColors.warning),
             const SizedBox(width: 8),
             const Expanded(
               child: Text(
@@ -452,7 +466,9 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
     try {
       final coverage = await _dataService.getDogInvoiceCoverage(_dog.id);
       if (mounted) {
-        setState(() => _invoiceCoverage = {for (final e in coverage.entries) _dateOnly(e.key): e.value});
+        setState(() => _invoiceCoverage = {
+              for (final e in coverage.entries) _dateOnly(e.key): e.value
+            });
       }
     } catch (_) {}
   }
@@ -461,7 +477,8 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
     await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => InvoiceDetailScreen(invoiceId: coverage.invoiceId, canManagePayments: true),
+        builder: (_) => InvoiceDetailScreen(
+            invoiceId: coverage.invoiceId, canManagePayments: true),
       ),
     );
     if (mounted) _loadInvoiceCoverage();
@@ -511,17 +528,20 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
       context: context,
       builder: (context) => SimpleDialog(
         title: Text(title),
-        children: owners.map((owner) => SimpleDialogOption(
-          onPressed: () => Navigator.pop(context, owner),
-          child: ListTile(
-            leading: Picon(PiconsDuotone.user),
-            title: Text(owner.displayName),
-            subtitle: owner.email.isEmpty || owner.email == owner.displayName
-                ? null
-                : Text(owner.email),
-            dense: true,
-          ),
-        )).toList(),
+        children: owners
+            .map((owner) => SimpleDialogOption(
+                  onPressed: () => Navigator.pop(context, owner),
+                  child: ListTile(
+                    leading: Picon(PiconsDuotone.user),
+                    title: Text(owner.displayName),
+                    subtitle:
+                        owner.email.isEmpty || owner.email == owner.displayName
+                            ? null
+                            : Text(owner.email),
+                    dense: true,
+                  ),
+                ))
+            .toList(),
       ),
     );
   }
@@ -558,17 +578,21 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
                 TextFormField(
                   controller: subjectController,
                   decoration: const InputDecoration(
-                    labelText: 'Subject',                  ),
-                  validator: (v) => v == null || v.trim().isEmpty ? 'Required' : null,
+                    labelText: 'Subject',
+                  ),
+                  validator: (v) =>
+                      v == null || v.trim().isEmpty ? 'Required' : null,
                 ),
                 const SizedBox(height: 16),
                 TextFormField(
                   controller: messageController,
                   decoration: const InputDecoration(
                     labelText: 'Message',
-                    hintText: 'Your message to the owner',                  ),
+                    hintText: 'Your message to the owner',
+                  ),
                   maxLines: 4,
-                  validator: (v) => v == null || v.trim().isEmpty ? 'Required' : null,
+                  validator: (v) =>
+                      v == null || v.trim().isEmpty ? 'Required' : null,
                 ),
               ],
             ),
@@ -600,7 +624,9 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
         );
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Message sent'), backgroundColor: AppColors.success),
+            const SnackBar(
+                content: Text('Message sent'),
+                backgroundColor: AppColors.success),
           );
           Navigator.push(
             context,
@@ -641,7 +667,9 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
     setState(() => _openingEdit = true);
     var dog = _dog;
     try {
-      dog = await _dataService.getDogById(_dog.id).timeout(const Duration(seconds: 4));
+      dog = await _dataService
+          .getDogById(_dog.id)
+          .timeout(const Duration(seconds: 4));
     } catch (_) {
       // Keep the copy on screen.
     }
@@ -709,7 +737,9 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to delete dog: $e'), backgroundColor: AppColors.error),
+          SnackBar(
+              content: Text('Failed to delete dog: $e'),
+              backgroundColor: AppColors.error),
         );
       }
     }
@@ -731,7 +761,8 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
     if (!mounted) return;
 
     final currentOwnerId = _dog.ownerDetails?.userId;
-    final currentAdditionalIds = _dog.additionalOwners.map((o) => o.userId).toSet();
+    final currentAdditionalIds =
+        _dog.additionalOwners.map((o) => o.userId).toSet();
     int? selectedOwnerId = currentOwnerId;
     Set<int> selectedAdditionalIds = Set.from(currentAdditionalIds);
     var additionalQuery = '';
@@ -748,7 +779,8 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Primary Owner', style: Theme.of(context).textTheme.titleSmall),
+                  Text('Primary Owner',
+                      style: Theme.of(context).textTheme.titleSmall),
                   const SizedBox(height: 8),
                   OwnerPickerField(
                     labelText: 'Primary owner',
@@ -763,7 +795,8 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
                     },
                   ),
                   const SizedBox(height: 16),
-                  Text('Additional Owners', style: Theme.of(context).textTheme.titleSmall),
+                  Text('Additional Owners',
+                      style: Theme.of(context).textTheme.titleSmall),
                   const SizedBox(height: 8),
                   TextField(
                     decoration: const InputDecoration(
@@ -771,30 +804,34 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
                       prefixIcon: Picon(PiconsDuotone.magnifyingGlass),
                       isDense: true,
                     ),
-                    onChanged: (value) => setDialogState(() => additionalQuery = value),
+                    onChanged: (value) =>
+                        setDialogState(() => additionalQuery = value),
                   ),
                   const SizedBox(height: 4),
                   // Ticked people stay visible whatever is typed, so they can
                   // always be unticked.
                   ...owners
-                    .where((o) => o.userId != selectedOwnerId)
-                    .where((o) => selectedAdditionalIds.contains(o.userId) || o.matches(additionalQuery))
-                    .map((o) => CheckboxListTile(
-                      title: Text(o.displayName),
-                      subtitle: Text(o.email, style: const TextStyle(fontSize: 12)),
-                      value: selectedAdditionalIds.contains(o.userId),
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      onChanged: (checked) {
-                        setDialogState(() {
-                          if (checked == true) {
-                            selectedAdditionalIds.add(o.userId);
-                          } else {
-                            selectedAdditionalIds.remove(o.userId);
-                          }
-                        });
-                      },
-                    )),
+                      .where((o) => o.userId != selectedOwnerId)
+                      .where((o) =>
+                          selectedAdditionalIds.contains(o.userId) ||
+                          o.matches(additionalQuery))
+                      .map((o) => CheckboxListTile(
+                            title: Text(o.displayName),
+                            subtitle: Text(o.email,
+                                style: const TextStyle(fontSize: 12)),
+                            value: selectedAdditionalIds.contains(o.userId),
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
+                            onChanged: (checked) {
+                              setDialogState(() {
+                                if (checked == true) {
+                                  selectedAdditionalIds.add(o.userId);
+                                } else {
+                                  selectedAdditionalIds.remove(o.userId);
+                                }
+                              });
+                            },
+                          )),
                 ],
               ),
             ),
@@ -828,13 +865,17 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
       if (mounted) {
         setState(() => _dog = updatedDog);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Owner updated'), backgroundColor: AppColors.success),
+          const SnackBar(
+              content: Text('Owner updated'),
+              backgroundColor: AppColors.success),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to assign owner: $e'), backgroundColor: AppColors.error),
+          SnackBar(
+              content: Text('Failed to assign owner: $e'),
+              backgroundColor: AppColors.error),
         );
       }
     }
@@ -844,6 +885,8 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
     return upcomingDaycareDates(
       now: DateTime.now(),
       daycareWeekdays: _dog.daysInDaycare.map((d) => d.dayNumber).toSet(),
+      scheduleType: _dog.scheduleType,
+      fortnightlyStartDate: _dog.fortnightlyStartDate,
       requests: _requests,
       staffRemovedDates: _dog.cancelledDates,
       staffAssignedDates: _dog.assignedDates,
@@ -980,7 +1023,8 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
       final normalized = DateTime(day.year, day.month, day.day);
       // Past days go by the actual attendance record, not the recurring
       // schedule — that's what payment managers are correcting.
-      if (normalized.isBefore(today)) return _pastAttendance.contains(normalized);
+      if (normalized.isBefore(today))
+        return _pastAttendance.contains(normalized);
       if (assignedDates.contains(normalized)) return true;
       final add = latestAddByDate[normalized];
       final cancel = latestCancelByDate[normalized];
@@ -1022,10 +1066,12 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
                       calendarFormat: CalendarFormat.month,
                       enabledDayPredicate: (day) => !isAlreadyBooked(day),
                       selectedDayPredicate: (day) {
-                        return selectedDates.contains(DateTime(day.year, day.month, day.day));
+                        return selectedDates
+                            .contains(DateTime(day.year, day.month, day.day));
                       },
                       onDaySelected: (selectedDay, newFocusedDay) {
-                        final normalized = DateTime(selectedDay.year, selectedDay.month, selectedDay.day);
+                        final normalized = DateTime(selectedDay.year,
+                            selectedDay.month, selectedDay.day);
                         setDialogState(() {
                           focusedDay = newFocusedDay;
                           if (selectedDates.contains(normalized)) {
@@ -1100,9 +1146,8 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
       if (mounted) {
         final dogId = int.parse(_dog.id);
         setState(() {
-          _boardingRequests = allRequests
-              .where((r) => r.dogIds.contains(dogId))
-              .toList();
+          _boardingRequests =
+              allRequests.where((r) => r.dogIds.contains(dogId)).toList();
           _loadingBoardingRequests = false;
           _boardingFailed = false;
         });
@@ -1154,7 +1199,8 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
                       }
                     },
                     child: InputDecorator(
-                      decoration: const InputDecoration(                        prefixIcon: Picon(PiconsDuotone.calendarDots),
+                      decoration: const InputDecoration(
+                        prefixIcon: Picon(PiconsDuotone.calendarDots),
                         labelText: 'Boarding Dates',
                         isDense: true,
                       ),
@@ -1163,7 +1209,9 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
                             ? '${ukDate(selectedRange!.start)} - ${ukDate(selectedRange!.end)}'
                             : 'Tap to select dates',
                         style: TextStyle(
-                          color: selectedRange != null ? Colors.black : Colors.grey[600],
+                          color: selectedRange != null
+                              ? Colors.black
+                              : Colors.grey[600],
                         ),
                       ),
                     ),
@@ -1171,7 +1219,8 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
                   if (selectedRange != null) ...[
                     const SizedBox(height: 4),
                     Text(
-                      nightsLabel(nightsBetween(selectedRange!.start, selectedRange!.end)),
+                      nightsLabel(nightsBetween(
+                          selectedRange!.start, selectedRange!.end)),
                       style: TextStyle(color: Colors.grey[600], fontSize: 13),
                     ),
                   ],
@@ -1184,7 +1233,8 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
                   TextField(
                     controller: instructionsController,
                     decoration: const InputDecoration(
-                      hintText: 'Feeding, meds, special care...',                      isDense: true,
+                      hintText: 'Feeding, meds, special care...',
+                      isDense: true,
                     ),
                     maxLines: 3,
                   ),
@@ -1217,11 +1267,13 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
     );
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      Future.delayed(const Duration(milliseconds: 400), instructionsController.dispose);
+      Future.delayed(
+          const Duration(milliseconds: 400), instructionsController.dispose);
     });
   }
 
-  Future<void> _submitBoardingRequest(DateTimeRange dateRange, String? instructions) async {
+  Future<void> _submitBoardingRequest(
+      DateTimeRange dateRange, String? instructions) async {
     try {
       await _dataService.createBoardingRequest(
         dogIds: [int.parse(_dog.id)],
@@ -1288,7 +1340,8 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
           await Navigator.push(
             context,
             MaterialPageRoute(
-              builder: (_) => IncidentsScreen(dogId: _dog.id, dogName: _dog.name),
+              builder: (_) =>
+                  IncidentsScreen(dogId: _dog.id, dogName: _dog.name),
             ),
           );
           _loadIncidents();
@@ -1306,7 +1359,8 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       child: ListTile(
         dense: true,
-        leading: Picon(PiconsDuotone.clockCounterClockwise, color: Theme.of(context).primaryColor),
+        leading: Picon(PiconsDuotone.clockCounterClockwise,
+            color: Theme.of(context).primaryColor),
         title: Text(
           'Change Log',
           style: TextStyle(
@@ -1330,7 +1384,8 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
           await Navigator.push(
             context,
             MaterialPageRoute(
-              builder: (_) => DogChangeLogScreen(dogId: _dog.id, dogName: _dog.name),
+              builder: (_) =>
+                  DogChangeLogScreen(dogId: _dog.id, dogName: _dog.name),
             ),
           );
           _loadLastChange();
@@ -1352,7 +1407,8 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
     }
 
     return Card(
-      margin: const EdgeInsets.only(top: 8),      color: Colors.white.withOpacity(0.5),
+      margin: const EdgeInsets.only(top: 8),
+      color: Colors.white.withOpacity(0.5),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       child: ExpansionTile(
         title: Text(
@@ -1377,14 +1433,17 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
               ),
               title: Text(
                 '${ukDate(request.startDate)} - ${ukDate(request.endDate)} ($nights night${nights == 1 ? '' : 's'})',
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+                style:
+                    const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
               ),
               subtitle: Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     decoration: BoxDecoration(
-                      color: _getBoardingStatusColor(request.status).withOpacity(0.2),
+                      color: _getBoardingStatusColor(request.status)
+                          .withOpacity(0.2),
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Text(
@@ -1402,13 +1461,18 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
                       child: Text(
                         'CHANGE ASKED: ${ukDate(request.requestedStartDate!)} - ${ukDate(request.requestedEndDate!)}',
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 10, color: Colors.orange[800], fontWeight: FontWeight.bold),
+                        style: TextStyle(
+                            fontSize: 10,
+                            color: Colors.orange[800],
+                            fontWeight: FontWeight.bold),
                       ),
                     ),
                   ],
-                  if (request.specialInstructions != null && request.specialInstructions!.isNotEmpty) ...[
+                  if (request.specialInstructions != null &&
+                      request.specialInstructions!.isNotEmpty) ...[
                     const SizedBox(width: 8),
-                    Picon(PiconsDuotone.notepad, size: 14, color: Colors.grey[500]),
+                    Picon(PiconsDuotone.notepad,
+                        size: 14, color: Colors.grey[500]),
                   ],
                 ],
               ),
@@ -1421,9 +1485,11 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
                       children: [
                         if (_canManageBoarding &&
                             (request.status == BoardingRequestStatus.pending ||
-                                request.status == BoardingRequestStatus.approved))
+                                request.status ==
+                                    BoardingRequestStatus.approved))
                           IconButton(
-                            icon: Picon(PiconsDuotone.pencilSimple, size: 18, color: AppColors.primary),
+                            icon: Picon(PiconsDuotone.pencilSimple,
+                                size: 18, color: AppColors.primary),
                             tooltip: 'Edit dates',
                             visualDensity: VisualDensity.compact,
                             onPressed: () => _editBoardingRequest(request),
@@ -1434,13 +1500,15 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
                         if (request.status == BoardingRequestStatus.pending ||
                             request.status == BoardingRequestStatus.approved)
                           IconButton(
-                            icon: Picon(PiconsDuotone.calendarX, size: 18, color: Colors.orange[800]),
+                            icon: Picon(PiconsDuotone.calendarX,
+                                size: 18, color: Colors.orange[800]),
                             tooltip: 'Cancel booking',
                             visualDensity: VisualDensity.compact,
                             onPressed: () => _cancelBoardingRequest(request),
                           ),
                         IconButton(
-                          icon: Picon(PiconsDuotone.trash, size: 18, color: Colors.red[700]),
+                          icon: Picon(PiconsDuotone.trash,
+                              size: 18, color: Colors.red[700]),
                           tooltip: 'Delete booking',
                           visualDensity: VisualDensity.compact,
                           onPressed: () => _deleteBoardingRequest(request),
@@ -1461,7 +1529,8 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
   void _onBoardingDayTap(DateTime date) {
     final d = DateTime(date.year, date.month, date.day);
     bool covers(BoardingRequest r) {
-      final start = DateTime(r.startDate.year, r.startDate.month, r.startDate.day);
+      final start =
+          DateTime(r.startDate.year, r.startDate.month, r.startDate.day);
       final end = DateTime(r.endDate.year, r.endDate.month, r.endDate.day);
       return !d.isBefore(start) && !d.isAfter(end);
     }
@@ -1488,15 +1557,18 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
   Future<void> _boardingDayActions(BoardingRequest request) async {
     final choice = await showAppActionSheet<String>(
       context,
-      title: 'Boarding ${ukDate(request.startDate)} - ${ukDate(request.endDate)}',
+      title:
+          'Boarding ${ukDate(request.startDate)} - ${ukDate(request.endDate)}',
       message: request.hasPendingChange
           ? 'Owner asked for ${ukDate(request.requestedStartDate!)} - ${ukDate(request.requestedEndDate!)}'
           : null,
       actions: [
         if (request.hasPendingChange)
-          const AppSheetAction(label: 'Review requested change', value: 'review'),
+          const AppSheetAction(
+              label: 'Review requested change', value: 'review'),
         const AppSheetAction(label: 'Edit dates', value: 'edit'),
-        const AppSheetAction(label: 'Cancel booking', value: 'cancel', isDestructive: true),
+        const AppSheetAction(
+            label: 'Cancel booking', value: 'cancel', isDestructive: true),
       ],
     );
     if (!mounted) return;
@@ -1515,7 +1587,8 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
   Future<void> _editBoardingRequest(BoardingRequest request) async {
     final changed = await Navigator.push<bool>(
       context,
-      MaterialPageRoute(builder: (_) => RequestBoardingScreen(existing: request)),
+      MaterialPageRoute(
+          builder: (_) => RequestBoardingScreen(existing: request)),
     );
     if (changed == true && mounted) _reloadBoarding();
   }
@@ -1529,12 +1602,14 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
     final choice = await showAppActionSheet<bool>(
       context,
       title: 'Move boarding to ${ukDate(start)} - ${ukDate(end)}?',
-      message: 'Booked: ${ukDate(request.startDate)} - ${ukDate(request.endDate)}. '
+      message:
+          'Booked: ${ukDate(request.startDate)} - ${ukDate(request.endDate)}. '
           'Requested: $nights night${nights == 1 ? '' : 's'}.'
           '${note != null && note.isNotEmpty ? '\n"$note"' : ''}',
       actions: const [
         AppSheetAction(label: 'Approve change', value: true),
-        AppSheetAction(label: 'Decline change', value: false, isDestructive: true),
+        AppSheetAction(
+            label: 'Decline change', value: false, isDestructive: true),
       ],
     );
     if (choice == null || !mounted) return;
@@ -1544,17 +1619,21 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
       if (reason == null || !mounted) return;
     }
     try {
-      await _dataService.reviewBoardingChange(request.id, approve: choice, reason: reason);
+      await _dataService.reviewBoardingChange(request.id,
+          approve: choice, reason: reason);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(choice ? 'Booking moved to the new dates' : 'Change declined'),
+        content:
+            Text(choice ? 'Booking moved to the new dates' : 'Change declined'),
         backgroundColor: AppColors.success,
       ));
       _reloadBoarding();
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to update: $e'), backgroundColor: AppColors.error),
+        SnackBar(
+            content: Text('Failed to update: $e'),
+            backgroundColor: AppColors.error),
       );
     }
   }
@@ -1592,14 +1671,18 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
       await _dataService.updateBoardingRequestStatus(request.id, 'CANCELLED');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Boarding cancelled'), backgroundColor: AppColors.success),
+          const SnackBar(
+              content: Text('Boarding cancelled'),
+              backgroundColor: AppColors.success),
         );
         _reloadBoarding();
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to cancel: $e'), backgroundColor: AppColors.error),
+          SnackBar(
+              content: Text('Failed to cancel: $e'),
+              backgroundColor: AppColors.error),
         );
       }
     }
@@ -1635,14 +1718,18 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
       await _dataService.deleteBoardingRequest(request.id);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Booking deleted'), backgroundColor: AppColors.success),
+          const SnackBar(
+              content: Text('Booking deleted'),
+              backgroundColor: AppColors.success),
         );
         _reloadBoarding();
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to delete: $e'), backgroundColor: AppColors.error),
+          SnackBar(
+              content: Text('Failed to delete: $e'),
+              backgroundColor: AppColors.error),
         );
       }
     }
@@ -1674,7 +1761,8 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
     }
 
     return Card(
-      margin: const EdgeInsets.only(top: 16),      color: Colors.white.withOpacity(0.5),
+      margin: const EdgeInsets.only(top: 16),
+      color: Colors.white.withOpacity(0.5),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       child: ExpansionTile(
         title: Text(
@@ -1687,58 +1775,64 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
         ),
         initiallyExpanded: false,
         childrenPadding: const EdgeInsets.all(8),
-        children: _requests.map((request) => Card(
-          margin: const EdgeInsets.only(bottom: 8),
-          child: ListTile(
-            dense: true,
-            leading: Picon(
-              request.requestType == RequestType.cancel
-                  ? PiconsDuotone.xCircle
-                  : request.requestType == RequestType.addDay
-                      ? PiconsDuotone.plusCircle
-                      : PiconsDuotone.arrowsLeftRight,
-              color: request.requestType == RequestType.cancel
-                  ? Colors.red
-                  : request.requestType == RequestType.addDay
-                      ? Colors.green
-                      : AppColors.primary,
-            ),
-            title: Text(
-              request.requestType == RequestType.cancel
-                  ? 'Cancel ${ukDateWithDay(request.originalDate!)}'
-                  : request.requestType == RequestType.addDay
-                      ? 'Add ${ukDateWithDay(request.newDate!)}'
-                      : '${ukDateWithDay(request.originalDate!)} → ${ukDateWithDay(request.newDate!)}',
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
-            ),
-            subtitle: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: _getStatusColor(request.status).withOpacity(0.2),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Text(
-                    request.statusDisplayName,
-                    style: TextStyle(
-                      fontSize: 10,
-                      color: _getStatusColor(request.status),
-                      fontWeight: FontWeight.bold,
+        children: _requests
+            .map((request) => Card(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  child: ListTile(
+                    dense: true,
+                    leading: Picon(
+                      request.requestType == RequestType.cancel
+                          ? PiconsDuotone.xCircle
+                          : request.requestType == RequestType.addDay
+                              ? PiconsDuotone.plusCircle
+                              : PiconsDuotone.arrowsLeftRight,
+                      color: request.requestType == RequestType.cancel
+                          ? Colors.red
+                          : request.requestType == RequestType.addDay
+                              ? Colors.green
+                              : AppColors.primary,
+                    ),
+                    title: Text(
+                      request.requestType == RequestType.cancel
+                          ? 'Cancel ${ukDateWithDay(request.originalDate!)}'
+                          : request.requestType == RequestType.addDay
+                              ? 'Add ${ukDateWithDay(request.newDate!)}'
+                              : '${ukDateWithDay(request.originalDate!)} → ${ukDateWithDay(request.newDate!)}',
+                      style: const TextStyle(
+                          fontSize: 13, fontWeight: FontWeight.w500),
+                    ),
+                    subtitle: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: _getStatusColor(request.status)
+                                .withOpacity(0.2),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(
+                            request.statusDisplayName,
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: _getStatusColor(request.status),
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                        if (request.isCharged) ...[
+                          const SizedBox(width: 8),
+                          Text(
+                            '(charged)',
+                            style: TextStyle(
+                                fontSize: 10, color: Colors.grey[600]),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
-                ),
-                if (request.isCharged) ...[
-                  const SizedBox(width: 8),
-                  Text(
-                    '(charged)',
-                    style: TextStyle(fontSize: 10, color: Colors.grey[600]),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        )).toList(),
+                ))
+            .toList(),
       ),
     );
   }
@@ -1781,13 +1875,18 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
         children: [
           Picon(icon, size: 14, color: AppColors.primary),
           const SizedBox(width: 6),
-          Text(label, style: const TextStyle(fontSize: 12, color: AppColors.primary)),
+          Text(label,
+              style: const TextStyle(fontSize: 12, color: AppColors.primary)),
         ],
       ),
     );
   }
 
-  Widget _infoBlock({required PiconDuotoneData icon, required String title, required String body, Color? accent}) {
+  Widget _infoBlock(
+      {required PiconDuotoneData icon,
+      required String title,
+      required String body,
+      Color? accent}) {
     final color = accent ?? AppColors.primary;
     return Container(
       width: double.infinity,
@@ -1805,7 +1904,9 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
             children: [
               Picon(icon, size: 16, color: color),
               const SizedBox(width: 6),
-              Text(title, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: color)),
+              Text(title,
+                  style: TextStyle(
+                      fontSize: 12, fontWeight: FontWeight.bold, color: color)),
             ],
           ),
           const SizedBox(height: 4),
@@ -1843,7 +1944,8 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Picon(PiconsDuotone.syringe, size: 14, color: AppColors.error),
+            const Picon(PiconsDuotone.syringe,
+                size: 14, color: AppColors.error),
             const SizedBox(width: 6),
             const Text('Vaccinations overdue',
                 style: TextStyle(fontSize: 12, color: AppColors.error)),
@@ -1863,6 +1965,13 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
       icon: PiconsDuotone.calendarDots,
       label: _dog.scheduleType.displayName,
     ));
+    if (_dog.scheduleType == ScheduleType.fortnightly &&
+        _dog.fortnightlyStartDate != null) {
+      chips.add(_infoChip(
+        icon: PiconsDuotone.calendarDots,
+        label: 'Starts week of ${ukLongDate(_dog.fortnightlyStartDate!)}',
+      ));
+    }
     if (_dog.preferredDropoffTime != null && widget.isStaff) {
       chips.add(_infoChip(
         icon: PiconsDuotone.clock,
@@ -1893,7 +2002,8 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Wrap(spacing: 6, runSpacing: 6, children: chips),
-          if (_dog.foodInstructions != null && _dog.foodInstructions!.trim().isNotEmpty)
+          if (_dog.foodInstructions != null &&
+              _dog.foodInstructions!.trim().isNotEmpty)
             _infoBlock(
               icon: PiconsDuotone.forkKnife,
               title: 'Food',
@@ -1906,7 +2016,8 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
               body: _dog.medicalNotes!,
               accent: Colors.red[700],
             ),
-          if (_dog.registeredVet != null && _dog.registeredVet!.trim().isNotEmpty)
+          if (_dog.registeredVet != null &&
+              _dog.registeredVet!.trim().isNotEmpty)
             _infoBlock(
               icon: PiconsDuotone.stethoscope,
               title: 'Registered Vet',
@@ -1922,15 +2033,18 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
               accent: _dog.vaccinationOverdue ? Colors.red[700] : null,
             ),
           _buildCertificatesBlock(),
-          if (_dog.needsDetails || _dog.detailsAwaitingApproval.isNotEmpty) _buildDetailsBlock(),
-          if (_dog.lastFleaTreatmentDate != null || _dog.lastWormTreatmentDate != null)
+          if (_dog.needsDetails || _dog.detailsAwaitingApproval.isNotEmpty)
+            _buildDetailsBlock(),
+          if (_dog.lastFleaTreatmentDate != null ||
+              _dog.lastWormTreatmentDate != null)
             _infoBlock(
               icon: PiconsDuotone.bug,
               title: 'Flea & Worm Treatment',
               body: 'Fleas: ${_dateOrNotGiven(_dog.lastFleaTreatmentDate)}\n'
                   'Worming: ${_dateOrNotGiven(_dog.lastWormTreatmentDate)}',
             ),
-          if (_dog.enrichmentPlan != null && _dog.enrichmentPlan!.trim().isNotEmpty)
+          if (_dog.enrichmentPlan != null &&
+              _dog.enrichmentPlan!.trim().isNotEmpty)
             _infoBlock(
               icon: PiconsDuotone.handHeart,
               title: 'Enrichment',
@@ -1941,16 +2055,22 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
           _infoBlock(
             icon: PiconsDuotone.sealCheck,
             title: 'Consents',
-            body: _dog.consents.isEmpty ? 'Not answered yet' : consentListing(_dog.consents),
-            accent: unansweredConsents(_dog.consents).isNotEmpty ? Colors.orange[800] : null,
+            body: _dog.consents.isEmpty
+                ? 'Not answered yet'
+                : consentListing(_dog.consents),
+            accent: unansweredConsents(_dog.consents).isNotEmpty
+                ? Colors.orange[800]
+                : null,
           ),
-          if (_dog.contactNumber != null && _dog.contactNumber!.trim().isNotEmpty)
+          if (_dog.contactNumber != null &&
+              _dog.contactNumber!.trim().isNotEmpty)
             _infoBlock(
               icon: PiconsDuotone.phone,
               title: 'Contact Number',
               body: _dog.contactNumber!,
             ),
-          if (_dog.emergencyContactNumber != null && _dog.emergencyContactNumber!.trim().isNotEmpty)
+          if (_dog.emergencyContactNumber != null &&
+              _dog.emergencyContactNumber!.trim().isNotEmpty)
             _infoBlock(
               icon: PiconsDuotone.firstAidKit,
               title: 'Emergency Contact',
@@ -1969,19 +2089,24 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
               latitude: _dog.latitude!,
               longitude: _dog.longitude!,
             ),
-          if (_dog.accessInstructions != null && _dog.accessInstructions!.trim().isNotEmpty)
+          if (_dog.accessInstructions != null &&
+              _dog.accessInstructions!.trim().isNotEmpty)
             _infoBlock(
               icon: PiconsDuotone.key,
               title: 'Pickup Instructions',
               body: _dog.accessInstructions!,
             ),
-          if (widget.isStaff && _dog.vanPlacement != null && _dog.vanPlacement!.trim().isNotEmpty)
+          if (widget.isStaff &&
+              _dog.vanPlacement != null &&
+              _dog.vanPlacement!.trim().isNotEmpty)
             _infoBlock(
               icon: PiconsDuotone.van,
               title: 'Van Placement',
               body: _dog.vanPlacement!,
             ),
-          if (widget.isStaff && _dog.generalNotes != null && _dog.generalNotes!.trim().isNotEmpty)
+          if (widget.isStaff &&
+              _dog.generalNotes != null &&
+              _dog.generalNotes!.trim().isNotEmpty)
             _infoBlock(
               icon: PiconsDuotone.notePencil,
               title: 'Notes',
@@ -2006,7 +2131,9 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
       actions: [
         QuickFabAction(
           icon: PiconsDuotone.plusCircle,
-          label: widget.isStaff ? 'Add Additional Days' : 'Request Additional Days',
+          label: widget.isStaff
+              ? 'Add Additional Days'
+              : 'Request Additional Days',
           color: Colors.green[700],
           onPressed: _showRequestAdditionalDays,
         ),
@@ -2084,6 +2211,8 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
       extraDates: extraDaycareDates(
         bookedDates: bookedDates,
         daycareWeekdays: weekdays,
+        scheduleType: _dog.scheduleType,
+        fortnightlyStartDate: _dog.fortnightlyStartDate,
         requests: _requests,
       ),
       cancelledDates: cancelledDaycareDates(
@@ -2156,7 +2285,8 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
         ],
       ),
       // Slivers, so the gallery underneath builds only the photos on screen.
-      body: PageBody(child: CustomScrollView(
+      body: PageBody(
+          child: CustomScrollView(
         slivers: [
           SliverToBoxAdapter(
             child: Container(
@@ -2170,10 +2300,11 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
                         tag: 'dog_image_${_dog.id}',
                         child: CircleAvatar(
                           radius: 40,
-                          backgroundImage: _dog.profileImageUrl != null 
-                              ? CachedNetworkImageProvider(_dog.profileImageUrl!) 
+                          backgroundImage: _dog.profileImageUrl != null
+                              ? CachedNetworkImageProvider(
+                                  _dog.profileImageUrl!)
                               : null,
-                          child: _dog.profileImageUrl == null 
+                          child: _dog.profileImageUrl == null
                               ? Picon(PiconsDuotone.pawPrint, size: 40)
                               : null,
                         ),
@@ -2189,11 +2320,13 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
                             ),
                             if (widget.isStaff)
                               TextButton.icon(
-                                onPressed: () => DogContactInfoDialog.show(context, _dog),
+                                onPressed: () =>
+                                    DogContactInfoDialog.show(context, _dog),
                                 icon: Picon(PiconsDuotone.phone, size: 18),
                                 label: const Text('Contact Info'),
                                 style: TextButton.styleFrom(
-                                  padding: const EdgeInsets.symmetric(horizontal: 0, vertical: 4),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 0, vertical: 4),
                                 ),
                               ),
                           ],
@@ -2209,36 +2342,48 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
                       decoration: BoxDecoration(
                         color: AppColors.primary.withOpacity(0.1),
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: AppColors.primaryLight.withOpacity(0.4)),
+                        border: Border.all(
+                            color: AppColors.primaryLight.withOpacity(0.4)),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Row(
                             children: [
-                              Picon(PiconsDuotone.clock, color: AppColors.primary, size: 18),
+                              Picon(PiconsDuotone.clock,
+                                  color: AppColors.primary, size: 18),
                               const SizedBox(width: 8),
                               Text(
                                 'Pickup: 08:00 - 09:30',
-                                style: TextStyle(color: AppColors.primary, fontSize: 13, fontWeight: FontWeight.w500),
+                                style: TextStyle(
+                                    color: AppColors.primary,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w500),
                               ),
                             ],
                           ),
                           const SizedBox(height: 4),
                           Row(
                             children: [
-                              Picon(PiconsDuotone.clock, color: AppColors.primary, size: 18),
+                              Picon(PiconsDuotone.clock,
+                                  color: AppColors.primary, size: 18),
                               const SizedBox(width: 8),
                               Text(
                                 'Drop-off: 15:30 - 16:45',
-                                style: TextStyle(color: AppColors.primary, fontSize: 13, fontWeight: FontWeight.w500),
+                                style: TextStyle(
+                                    color: AppColors.primary,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w500),
                               ),
                             ],
                           ),
                           const SizedBox(height: 6),
                           Text(
                             'Every effort is made to stick within these times, but our drivers are at the behest of traffic.',
-                            style: TextStyle(color: AppColors.primary.withOpacity(0.7), fontSize: 11, fontStyle: FontStyle.italic),
+                            style: TextStyle(
+                                color: AppColors.primary.withOpacity(0.7),
+                                fontSize: 11,
+                                fontStyle: FontStyle.italic),
                           ),
                         ],
                       ),
@@ -2256,9 +2401,9 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
                       Text(
                         'Schedule',
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: Colors.grey[700],
-                        ),
+                              fontWeight: FontWeight.bold,
+                              color: Colors.grey[700],
+                            ),
                       ),
                       const SizedBox(height: 8),
                       if (_scheduleLoadFailed) _buildScheduleLoadFailedStrip(),
@@ -2273,7 +2418,8 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
                           firstDay: calendarFirstDay(DateTime.now(),
                               canEditPastDates:
                                   _canEditPastDates || _pastAttendanceLoaded),
-                          lastDay: calendarLastDay(DateTime.now(), isStaff: widget.isStaff),
+                          lastDay: calendarLastDay(DateTime.now(),
+                              isStaff: widget.isStaff),
                           bookedDates: schedule.bookedDates,
                           extraDates: schedule.extraDates,
                           cancelledDates: schedule.cancelledDates,
@@ -2299,7 +2445,7 @@ class _DogHomeScreenState extends State<DogHomeScreen> {
                   _buildRequestsSection(),
                   if (widget.isStaff) _buildBoardingRequestsSection(),
                   if (widget.isStaff) _buildIncidentsSection(),
-                if (widget.isStaff) _buildChangeLogSection(),
+                  if (widget.isStaff) _buildChangeLogSection(),
                 ],
               ),
             ),

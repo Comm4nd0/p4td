@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:picons/picons.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'dart:convert';
-import 'package:http/http.dart' as http;
 import '../services/auth_service.dart';
+import '../services/http_client.dart' as http;
+import '../services/no_connection_exception.dart';
 import 'home_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -22,7 +23,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool _acceptedPrivacy = false;
   String? _errorMessage;
 
-  static const _privacyPolicyUrl = 'https://paws4thoughtdogs.com/privacy-policy/';
+  static const _privacyPolicyUrl =
+      'https://paws4thoughtdogs.com/privacy-policy/';
 
   /// Basic email shape check — not exhaustive, just enough to catch obvious
   /// typos before submitting.
@@ -73,7 +75,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     try {
       final email = _emailController.text.trim();
       final password = _passwordController.text;
-      
+
       // Step 1: Create User
       final response = await http.post(
         Uri.parse('${AuthService.baseUrl}/auth/users/'),
@@ -91,7 +93,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       if (response.statusCode == 201) {
         // Step 2: Auto-login to get token
         final loginError = await _authService.login(email, password);
-        
+
         if (loginError == null) {
           // Contact details (phone/address) are captured on the booking form
           // — the second step of the intake flow — not at registration.
@@ -118,7 +120,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       } else {
         final data = json.decode(response.body);
         String errorMsg = 'Registration failed';
-        
+
         if (data is Map) {
           final errors = <String>[];
           data.forEach((key, value) {
@@ -130,15 +132,21 @@ class _RegisterScreenState extends State<RegisterScreen> {
             errorMsg = errors.join('\n');
           }
         }
-        
-        setState(() {
-          _errorMessage = errorMsg;
-        });
+
+        if (mounted) {
+          setState(() {
+            _errorMessage = errorMsg;
+          });
+        }
       }
     } catch (e) {
-      setState(() {
-        _errorMessage = 'Error: $e';
-      });
+      if (mounted) {
+        setState(() {
+          _errorMessage = NoConnectionException.isNetworkError(e)
+              ? 'Could not reach the server. Check your connection and try again.'
+              : 'We could not create your account. Please try again.';
+        });
+      }
     } finally {
       if (mounted) {
         setState(() {
@@ -193,7 +201,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             labelText: 'First Name',
                           ),
                           textCapitalization: TextCapitalization.words,
-                          validator: (v) => v?.isEmpty ?? true ? 'Required' : null,
+                          validator: (v) =>
+                              v?.isEmpty ?? true ? 'Required' : null,
                         ),
                       ),
                       const SizedBox(width: 16),
@@ -204,7 +213,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             labelText: 'Last Name',
                           ),
                           textCapitalization: TextCapitalization.words,
-                          validator: (v) => v?.isEmpty ?? true ? 'Required' : null,
+                          validator: (v) =>
+                              v?.isEmpty ?? true ? 'Required' : null,
                         ),
                       ),
                     ],
@@ -220,7 +230,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     keyboardType: TextInputType.emailAddress,
                     validator: (v) {
                       if (v?.isEmpty ?? true) return 'Required';
-                      if (!_emailRegex.hasMatch(v!.trim())) return 'Enter a valid email';
+                      if (!_emailRegex.hasMatch(v!.trim()))
+                        return 'Enter a valid email';
                       return null;
                     },
                   ),
@@ -231,15 +242,21 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       labelText: 'Password',
                       prefixIcon: Picon(PiconsDuotone.lock),
                       suffixIcon: IconButton(
-                        tooltip: _obscurePassword ? 'Show password' : 'Hide password',
+                        tooltip: _obscurePassword
+                            ? 'Show password'
+                            : 'Hide password',
                         icon: Picon(
-                          _obscurePassword ? PiconsDuotone.eye : PiconsDuotone.eyeSlash,
+                          _obscurePassword
+                              ? PiconsDuotone.eye
+                              : PiconsDuotone.eyeSlash,
                         ),
-                        onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                        onPressed: () => setState(
+                            () => _obscurePassword = !_obscurePassword),
                       ),
                     ),
                     obscureText: _obscurePassword,
-                    validator: (v) => (v?.length ?? 0) < 10 ? 'Min 10 characters' : null,
+                    validator: (v) =>
+                        (v?.length ?? 0) < 10 ? 'Min 10 characters' : null,
                   ),
                   const SizedBox(height: 16),
                   TextFormField(
@@ -248,17 +265,22 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       labelText: 'Confirm Password',
                       prefixIcon: Picon(PiconsDuotone.lock),
                       suffixIcon: IconButton(
-                        tooltip: _obscureConfirm ? 'Show password' : 'Hide password',
+                        tooltip:
+                            _obscureConfirm ? 'Show password' : 'Hide password',
                         icon: Picon(
-                          _obscureConfirm ? PiconsDuotone.eye : PiconsDuotone.eyeSlash,
+                          _obscureConfirm
+                              ? PiconsDuotone.eye
+                              : PiconsDuotone.eyeSlash,
                         ),
-                        onPressed: () => setState(() => _obscureConfirm = !_obscureConfirm),
+                        onPressed: () =>
+                            setState(() => _obscureConfirm = !_obscureConfirm),
                       ),
                     ),
                     obscureText: _obscureConfirm,
                     validator: (v) {
                       if (v?.isEmpty ?? true) return 'Required';
-                      if (v != _passwordController.text) return 'Passwords do not match';
+                      if (v != _passwordController.text)
+                        return 'Passwords do not match';
                       return null;
                     },
                   ),
@@ -272,19 +294,22 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   const SizedBox(height: 24),
                   // Privacy Policy acceptance — required to create an account.
                   InkWell(
-                    onTap: () => setState(() => _acceptedPrivacy = !_acceptedPrivacy),
+                    onTap: () =>
+                        setState(() => _acceptedPrivacy = !_acceptedPrivacy),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         Checkbox(
                           value: _acceptedPrivacy,
-                          onChanged: (v) => setState(() => _acceptedPrivacy = v ?? false),
+                          onChanged: (v) =>
+                              setState(() => _acceptedPrivacy = v ?? false),
                         ),
                         Expanded(
                           child: Text.rich(
                             TextSpan(
                               text: 'I have read and agree to the ',
-                              style: TextStyle(color: Colors.grey[800], fontSize: 14),
+                              style: TextStyle(
+                                  color: Colors.grey[800], fontSize: 14),
                               children: [
                                 WidgetSpan(
                                   alignment: PlaceholderAlignment.middle,
@@ -293,7 +318,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                     child: Text(
                                       'Privacy Policy',
                                       style: TextStyle(
-                                        color: Theme.of(context).colorScheme.primary,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary,
                                         fontSize: 14,
                                         fontWeight: FontWeight.bold,
                                         decoration: TextDecoration.underline,
@@ -310,7 +337,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   ),
                   const SizedBox(height: 16),
                   ElevatedButton(
-                    onPressed: (_isLoading || !_acceptedPrivacy) ? null : _register,
+                    onPressed:
+                        (_isLoading || !_acceptedPrivacy) ? null : _register,
                     style: ElevatedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 16),
                     ),
@@ -320,7 +348,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             width: 20,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : const Text('Create Account', style: TextStyle(fontSize: 16)),
+                        : const Text('Create Account',
+                            style: TextStyle(fontSize: 16)),
                   ),
                   const SizedBox(height: 16),
                   TextButton(

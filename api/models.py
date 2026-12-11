@@ -1,4 +1,6 @@
 import secrets
+from datetime import timedelta
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.contrib.auth.models import User
 from django.utils import timezone
@@ -156,6 +158,24 @@ class Dog(models.Model):
     general_notes = models.TextField(blank=True, null=True, help_text="General notes about the dog (behaviour, handling, misc).")
     daycare_days = models.JSONField(default=list, blank=True, help_text='List of day numbers (1-7) for daycare attendance')
     schedule_type = models.CharField(max_length=20, choices=SCHEDULE_TYPE_CHOICES, default='weekly', help_text='How often the dog attends: weekly, fortnightly, or ad hoc')
+    fortnightly_start_date = models.DateField(
+        null=True,
+        blank=True,
+        help_text='The first attendance week for a fortnightly schedule; the selected weekdays repeat every other week from this week.',
+    )
+
+    def clean(self):
+        super().clean()
+        if self.schedule_type == 'fortnightly':
+            if self.fortnightly_start_date is None:
+                raise ValidationError({
+                    'fortnightly_start_date': 'Choose the first attendance week for this schedule.'
+                })
+            self.fortnightly_start_date -= timedelta(
+                days=self.fortnightly_start_date.weekday()
+            )
+        else:
+            self.fortnightly_start_date = None
 
     @property
     def regular_days_per_week(self):
@@ -620,10 +640,11 @@ class DailyDogAssignment(models.Model):
     def booking_for(dog, day):
         """What a new row on ``day`` is: EXTRA when an approved request put
         the dog on that date (an extra day, or the new date of a moved day),
-        otherwise REGULAR on one of the dog's regular weekdays, else EXTRA."""
+        otherwise REGULAR when the recurring schedule includes that date,
+        else EXTRA."""
         from .scheduling import effective_change_actions, is_regular_day
         adds, _ = effective_change_actions(day, day, dog_ids=[dog.id])
-        if dog.id not in adds.get(day, set()) and is_regular_day(dog, day.isoweekday()):
+        if dog.id not in adds.get(day, set()) and is_regular_day(dog, day):
             return DailyDogAssignment.BOOKING_REGULAR
         return DailyDogAssignment.BOOKING_EXTRA
 
@@ -1966,6 +1987,11 @@ class IntakeDog(models.Model):
     registered_vet = models.TextField(blank=True)
     daycare_days = models.JSONField(default=list, blank=True, help_text='Requested day numbers (1-7) for daycare attendance.')
     schedule_type = models.CharField(max_length=20, choices=Dog.SCHEDULE_TYPE_CHOICES, default='weekly')
+    fortnightly_start_date = models.DateField(
+        null=True,
+        blank=True,
+        help_text='The first attendance week for a fortnightly schedule.',
+    )
     last_vaccination_date = models.DateField(null=True, blank=True, help_text="The date on the certificate; becomes the dog's last_vaccination_date on approval.")
     # Copied onto the dog on approval, like the fields above.
     last_flea_treatment_date = models.DateField(null=True, blank=True)
