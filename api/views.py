@@ -55,7 +55,10 @@ def dog_listing_queryset():
         'daily_assignments',
         queryset=DailyDogAssignment.objects.filter(
             date__gte=timezone.localdate()
-        ).exclude(status='REMOVED').only('id', 'dog_id', 'date', 'status'),
+        # `booking` is read by `DogSerializer.get_assigned_dates`; left out
+        # of `only()` it is one query per row, and a 500 on any row a schedule
+        # edit has just released.
+        ).exclude(status='REMOVED').only('id', 'dog_id', 'date', 'status', 'booking'),
         to_attr='future_active_assignments',
     )
     certificates = Prefetch(
