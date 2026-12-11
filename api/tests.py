@@ -7388,6 +7388,12 @@ class UnassignedDogsQueryTests(TestCase):
         self.today = timezone.localdate()
         self.client = APIClient()
         self.client.force_authenticate(self.staff)
+        # The endpoint builds a ScheduleIndex, which reads the settings
+        # singleton and creates it the first time anyone asks. Production
+        # always has the row; without it here the first request in a test
+        # carries three one-off queries the second does not.
+        from .models import DaycareSettings
+        DaycareSettings.load()
 
     def _dog(self, name, **kwargs):
         return Dog.objects.create(
