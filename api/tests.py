@@ -911,14 +911,20 @@ class DogCRUDTests(TestCase):
 
     def test_staff_can_create_dog(self):
         self.client.login(username='staff', password='pw')
-        resp = self.client.post('/api/dogs/', {'name': 'Buddy', 'owner': self.owner.id}, format='json')
+        resp = self.client.post(
+            '/api/dogs/',
+            {'name': 'Buddy', 'owner': self.owner.id, 'daycare_days': [1, 3]},
+            format='json',
+        )
         self.assertEqual(resp.status_code, 201)
         self.assertEqual(resp.data['name'], 'Buddy')
+        self.assertEqual(resp.data['daycare_days'], [1, 3])
 
     def test_staff_create_without_owner_leaves_dog_ownerless(self):
         # The creator used to be made the owner, which put staff accounts on dogs.
         self.client.login(username='staff', password='pw')
-        resp = self.client.post('/api/dogs/', {'name': 'Stray'}, format='json')
+        resp = self.client.post(
+            '/api/dogs/', {'name': 'Stray', 'daycare_days': [1, 3]}, format='json')
         self.assertEqual(resp.status_code, 201, resp.data)
         self.assertIsNone(Dog.objects.get(id=resp.data['id']).owner)
 
@@ -1037,7 +1043,11 @@ class DogSpayStatusTests(TestCase):
 
     def test_new_dog_defaults_is_spayed_false(self):
         self.client.login(username='staff', password='pw')
-        resp = self.client.post('/api/dogs/', {'name': 'NewPup', 'owner': self.owner.id}, format='json')
+        resp = self.client.post(
+            '/api/dogs/',
+            {'name': 'NewPup', 'owner': self.owner.id, 'daycare_days': [1, 3]},
+            format='json',
+        )
         self.assertEqual(resp.status_code, 201)
         self.assertFalse(resp.data['is_spayed'])
 
@@ -13443,7 +13453,8 @@ class DogCreateBlankFieldsTests(TestCase):
             'registered_vet': None, 'contact_number': None,
             'emergency_contact_number': None, 'address': None, 'postcode': None,
             'access_instructions': None, 'van_placement': None, 'general_notes': None,
-            'owner': self.owner.id, 'schedule_type': 'weekly', **overrides,
+            'owner': self.owner.id, 'schedule_type': 'weekly',
+            'daycare_days': [1, 3], **overrides,
         }
 
     def test_every_optional_field_left_empty(self):
@@ -13575,7 +13586,11 @@ class DogContactNumberTests(TestCase):
         self.dog.refresh_from_db()
         self.assertEqual(self.dog.contact_number, '')
         self.assertEqual(self.dog.emergency_contact_number, '')
-        resp = self.client.post('/api/dogs/', {'name': 'Walk-in', 'owner': self.owner.id}, format='json')
+        resp = self.client.post(
+            '/api/dogs/',
+            {'name': 'Walk-in', 'owner': self.owner.id, 'daycare_days': [1, 3]},
+            format='json',
+        )
         self.assertEqual(resp.status_code, 201)
         self.assertEqual(resp.data['contact_number'], '')
 
@@ -15251,7 +15266,7 @@ class StaffInboxPushTests(TestCase):
             'phone_number': '07700 900123',
             'emergency_contact_number': '07700 900456',
             'address': '1 Kennel Lane', 'postcode': 'SL7 2HE',
-            'dogs': [{'name': 'Biscuit'}],
+            'dogs': [{'name': 'Biscuit', 'daycare_days': [1, 3]}],
         }, format='json')
         self.assertEqual(resp.status_code, 201, resp.data)
         self._assert_inbox_push(mock_push, 'intake_request')
@@ -15320,7 +15335,11 @@ class DogChangeLogTests(TestCase):
         self.assertEqual([l.action for l in self._logs(dog=dog)], ['CREATED'])
 
     def test_creation_is_credited_to_the_signed_in_staff(self):
-        resp = self.client.post('/api/dogs/', {'name': 'Luna', 'owner': self.owner.id}, format='json')
+        resp = self.client.post(
+            '/api/dogs/',
+            {'name': 'Luna', 'owner': self.owner.id, 'daycare_days': [1, 3]},
+            format='json',
+        )
         self.assertEqual(resp.status_code, 201)
         (log,) = self._logs(dog_id=resp.data['id'])
         self.assertEqual(log.action, 'CREATED')
