@@ -51,7 +51,7 @@ python manage.py runserver
 - **Dev DB**: SQLite (default)
 - **Prod DB**: PostgreSQL 15
 - **Python version**: 3.11
-- **Django version**: 5.2.17
+- **Django version**: 5.2.20
 
 ### Mobile (Flutter)
 
