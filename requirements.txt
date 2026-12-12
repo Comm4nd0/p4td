@@ -4,7 +4,7 @@
 # Pinned to the versions currently resolved in dev so dev/CI/prod stay aligned.
 
 # Django core
-Django==5.2.17
+Django==5.2.20
 djangorestframework==3.18.2
 djoser==2.3.5
 django-cors-headers==4.3.1

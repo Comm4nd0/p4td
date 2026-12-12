@@ -1,6 +1,8 @@
-Keeping your dog's details complete.
+Fortnightly routines, and a booking form that remembers.
 
-• Our animal activity licence needs a few details for every dog: their vet, when they last had flea and worm treatment, their enrichment plan and your answers to the consent questions. If any are missing, the app now tells you — a Licence details needed item in Needs Your Attention, a red strip on your dog's card and an Add details button on their profile — and sends a reminder until they're filled in. Details you've already sent for approval don't count as missing.
-• For staff: a dog's profile now has Contact Info, showing the dog's contact and emergency numbers first (tap to call), then each owner with their email and phone number.
-• For staff: Dog health lists dogs with missing licence details, with a Remind button.
-• For staff: a dog can be added without an owner, ready to be linked to the client's account later.
+• Fortnightly daycare now follows real weeks. Choose the first week your dog attends and their days repeat every other week from there — your calendar and your dog's profile show only the weeks they're in. You'll be asked for the first attendance week when you choose a fortnightly schedule on the booking form or in your dog's details.
+• The New Dog Booking Form saves your answers on your phone as you go. If you leave part-way through, it's all there when you come back; only the vaccination certificate needs choosing again.
+• If your booking form was sent but a certificate didn't upload, you can attach it and finish without filling the form in again.
+• Clearer messages when the app can't reach us, with a Try again button when requesting boarding.
+• For staff: a fortnightly dog needs a first attendance week in Add Dog and Edit Dog. Its profile shows the week it starts, and the board, calendars and invoices count only the weeks it is in.
+• For staff: a weekly or fortnightly dog needs at least one daycare day.
