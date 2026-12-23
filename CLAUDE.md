@@ -26,7 +26,6 @@ p4td/
 │   ├── android/            # Android platform config
 │   ├── ios/                # iOS platform config
 │   └── pubspec.yaml        # Dart dependencies
-├── templates/              # Shared Django templates
 ├── scripts/                # Deployment scripts (Hetzner)
 ├── docker-compose.yml      # Local dev (PostgreSQL + Django)
 ├── docker-compose.prod.yml # Production (Hetzner CX22)
@@ -133,7 +132,7 @@ All API routes are registered via DRF `DefaultRouter` in `api/urls.py`, mounted 
 |---|---|
 | `api/profile/` | User profiles. `dashboard_layout` is a staff member's own dashboard section order (see **Staff dashboard layout**) |
 | `api/dogs/` | Dog profiles. `general_notes` and `van_placement` are staff-written and are stripped from every non-staff read (`DogSerializer.STAFF_ONLY_READ_FIELDS`); owners may propose changes only to `OWNER_EDITABLE_DOG_FIELDS`, which go through `api/dog-profile-changes/`. **Pickup instructions are per dog, not per person:** `access_instructions` (keys, gates, where the dog waits) is owner-editable like the address, is what the booking form's `pickup_instructions` becomes on approval, and is what `daily-assignments/` serves as `pickup_instructions` — the profile has no such field (migration 0091 moved it onto the dogs), so two dogs at one address can differ. **Contact numbers are client-required, staff-warned:** `contact_number` and `emergency_contact_number` (`CLIENT_REQUIRED_DOG_FIELDS` in `api/views.py`) must be given on the booking form and can never be blanked by an owner edit, while staff may leave them empty — the app asks a staff member once (`my_app/lib/widgets/dog_contact_rules.dart`) and the API never refuses. Put the next field that clients must supply but staff may skip under the same constant and helper. **They are the numbers staff ring by default:** `daily-assignments/`' `owner_phone` is the dog's `contact_number`, falling back to the owner's profile `phone_number` only when the dog has none, and the dog profile's **Contact Info** button (`widgets/dog_contact_info_dialog.dart`) shows the dog's two numbers first, then each owner with their email and own profile number. **Flea and worm dates, and the licence consents:** `last_flea_treatment_date`/`last_worm_treatment_date` are plain optional dates like `last_vaccination_date` (no reminder hangs off them). `consents` holds the owner's Yes/No answer to each consent on the animal activity licence's client form, `{key: true/false}` with a missing key unanswered — the keys, with their condition numbers, are `api/consents.py` (`CONSENT_ITEMS`) and the app's wording is `models/consents.dart`; change both together, never rename a key. The form's other conditions are fields of their own: 7.1 enrichment is `enrichment_plan`, 9.8 which vet is `registered_vet`, 17.1 is `emergency_contact_number`. All of them are owner-editable (through `dog-profile-changes/`), asked for on the booking form and copied onto the dog on approval; staff record answers from a paper form themselves. The activity log diffs each consent as its own line (`dog_changes._consent_fields`). Nothing is blocked on them, and the server requires none — app versions already on phones don't send them — so the booking form requires every answer, the vet, both treatment dates and the enrichment plan in the app only, and a form without the answers reads red on the review screen. **They are compulsory, and chased like the certificate:** every dog carries `missing_details` — the `Dog.LICENCE_DETAIL_FIELDS` (vet, flea date, worm date, enrichment plan, any unanswered consent) still blank and *not* in a pending `dog-profile-changes/` request — and `details_awaiting_approval` for the ones that are (`Dog.licence_details_state`, reading the `pending_profile_changes` prefetch). Anything in `missing_details` is nagged exactly where the certificate is: a **Licence details needed** tile in Needs Your Attention, a red strip on the dog's card, a red block on the profile with Add details, and an owner can't save the dog's details while one they owe is blank (staff are exempt). `send_vaccination_reminders` pushes the owners on the certificate's cadence (`Dog.details_reminders_*`, push type `dog_details`, opening the edit form), and `health_flags` lists the dogs as `details_missing` with a Remind button (`dogs/<id>/remind_details/`). Add the next compulsory owner detail to `LICENCE_DETAIL_FIELDS` (and the app's `licenceDetailLabels`). **A day on the board is a booked day:** assigning a dog to a staff member (or Add Dog to Day) books it in like an approved extra day — `ScheduleIndex`, `dogs/calendar/` and invoicing already count any non-REMOVED `DailyDogAssignment`, and `assigned_dates` (today onwards) is how the profile calendar (`upcomingDaycareDates`'s `staffAssignedDates`) shows it, teal when off the dog's regular days. Before today the profile calendar reads `dogs/<id>/past-attendance/` (the same rows, a year back, plus `removed` for days staff took the dog off) for everyone who can open the dog — owners their own — read-only unless `can_manage_payments`. It marks cancelled days with a cross (`cancelledDaycareDates`: approved cancellations, the old date of a move, removed days) and shows a moved day's new date as extra even on the dog's own weekday (`extraDaycareDates`). Any write that changes a day on this screen reloads through `_reloadSchedule`/`_reloadBoarding`, because the calendar is drawn from the dog's own `assigned_dates`/`cancelled_dates` as well as its requests. |
-| `api/photos/` | Dog photos/videos. Owners view and upload to their own dogs' galleries; **deleting a photo is staff-only** — the gallery holds medical paperwork staff have photographed |
+| `api/photos/` | Dog photos/videos. Owners view and upload to their own dogs' galleries; **deleting a photo is staff-only** — the gallery holds medical paperwork staff have photographed. **Files are private** (as are incident media): under `PRIVATE_MEDIA_ROOT`, and the `file`/`thumbnail` URLs are signed links that expire in one to two days (`api/private-media/<token>/<name>`, `api/private_media.py`) |
 | `api/date-change-requests/` | Schedule change requests. Every row carries `dog_profile_image`; for staff, a PENDING `ADD_DAY`/`CHANGE` row also carries `new_date_summary` — dogs already booked on `new_date` (with capacity) and the staff due to work it (`scheduling.day_booking_summary`, which never counts the `P4TD` house account) — because that is what decides whether the extra day is approved. Owners always get `null` there **Only a PENDING request can be edited or withdrawn by its owner**, and nobody can change the dog, type or dates of a decided one — a decided request is a booking, and PATCHing it used to move the booking with no review. Deciding one (`change_status/`) needs `can_manage_requests`, as does deciding a dog profile change; taking an approved ADD_DAY/CHANGE back to pending or denied removes the extra day it put on the board (today onwards, still ASSIGNED/UNASSIGNED, not boarding). `?status=` and `?dog=<id>` narrow the list inside the caller's own scope, and `pending_count/` returns `{count}` — what the staff badge should use instead of downloading every request. |
 | `api/feed/` | Activity feed / group media. Shared by every client, so it opens only once an account owns or co-owns a dog (i.e. after staff approve the booking form) — sign-up is self-service and a stranger must not be able to browse every dog's photos. Accounts with no dog get an empty page, not a 403, so the app's normal empty state covers it; the detail/react/comment routes inherit the gate through `get_object()`. `today_stats/` is staff-only. |
 | `api/comments/` | Feed comments |
@@ -170,6 +169,11 @@ All API routes are registered via DRF `DefaultRouter` in `api/urls.py`, mounted 
 | `api/compliance-logs/` | Completions of compliance checks (who/when/PASS-or-ISSUES/notes). Any staff member can log one; editing or deleting a past log is `can_manage_compliance`-only (audit trail). A new log re-arms that check's reminder flags. |
 
 Additional non-router endpoints:
+- `api/private-media/<token>/<name>` — **public**, because image and video widgets send
+  no login header: the signed, expiring token is the credential. Serves gallery photos and
+  incident media only (`ALLOWED_PREFIXES`; never certificates), and answers byte ranges,
+  which iOS needs to play a video. Links are only ever made by a serializer the caller was
+  allowed to read. The URL is the same all day so the app's image cache works.
 - `api/daycare-settings/` — facility-wide daycare settings
 - `api/calendar-feed/` — the signed-in owner's private iCal link: GET reads it (null `url`
   when they have none), POST makes it or returns the existing one, DELETE turns it off (a
@@ -435,6 +439,11 @@ Additional non-router endpoints:
   whose default is US English and Sunday, so `MaterialApp` registers
   `appLocalizationsDelegates` (`utils/monday_first_localizations.dart`). A
   second `MaterialApp`, or a hand-built week row, has to follow suit.
+- **Crash reports** go to Firebase Crashlytics from release builds only
+  (`services/crash_reporting.dart`). Never attach who is signed in or anything typed:
+  the privacy policy says reports don't identify anyone. No-signal and image-load errors
+  are left out. The website's `privacy_policy.html` names every company data goes to —
+  add the next one there and bump `PRIVACY_POLICY_VERSION`.
 - **StatefulWidget** patterns with service-layer data management
 - **Hive** for local offline caching
 - **Firebase Messaging** + local notifications
@@ -585,6 +594,8 @@ See `.env.example` for required variables. Key ones:
   production (with `EMAIL_HOST_USER` / `EMAIL_HOST_PASSWORD`). The default is the *console*
   backend, which silently discards password-reset codes and contact enquiries.
 - `CONTACT_INQUIRY_EMAIL` — where website/app enquiries are sent (defaults to `DEFAULT_FROM_EMAIL`)
+- `EMAIL_TIMEOUT` — seconds to wait for the mail server (default 10); email is sent inside the request
+- `OPS_ALERT_EMAIL` — who is emailed when a scheduled job or the backup fails (`send_ops_alert`, called by `scripts/run-cron.sh`, at most daily per job). Blank = active superusers with an email address
 - `SENTRY_DSN` — optional; enables error reporting. Also `SENTRY_TRACES_SAMPLE_RATE`, `SENTRY_ENVIRONMENT`
 - `P4TD_CRON_HEARTBEAT_URL` — optional dead-man's-switch pinged by the scheduled commands
 - `CORS_ALLOWED_ORIGINS`, `CSRF_TRUSTED_ORIGINS` — security origins
@@ -608,7 +619,7 @@ See `.env.example` for required variables. Key ones:
 - `BILLING_CATCH_UP_MONTHS` — how many months back an invoice reaches for attended days
   and boarding nights no invoice ever charged (default 1, at most 12). Raising it makes
   older misses appear on the next drafts, so it is a business decision.
-- `PRIVATE_MEDIA_ROOT` — where vaccination certificates are stored (default
+- `PRIVATE_MEDIA_ROOT` — where vaccination certificates, gallery photos and incident media are stored (default
   `<repo>/private-media`, bind-mounted in production). Must stay outside `MEDIA_ROOT`
   and outside anything Caddy serves; see `api/certificates.py` and DEPLOYMENT.md.
 - Firebase credentials for push notifications. Media is stored on local disk
@@ -630,6 +641,8 @@ All commands live in `api/management/commands/` (ignore `__init__.py`).
 | `python manage.py send_tomorrow_changes` | Push tomorrow's changes to the routine (`scheduling.day_changes`) to everyone working tomorrow plus `receives_business_alerts` staff — their own run first — and remind owners of an extra day or a cancellation. Silent when nothing differs. `--date`, `--dry-run` | Daily 6:00pm |
 | `python manage.py prune_feed_media` | Delete old feed media (GroupMedia) and optionally remove orphaned files. Never touches dog gallery photos — see [Feed Media Pruning](#feed-media-pruning) | Weekly, Sun 3am (with `--include-orphans`) |
 | `python manage.py release_stale_roster_days` | Take dogs off future regular days (`booking=REGULAR`) on a weekday they no longer come on — ad-hoc dogs on every weekday (rows the dashboard materialised before the schedule edit released them itself — see the roster note under Backend). Lists by default; `--apply` deletes, `--dog <id>` narrows. Same exclusions as the edit | — |
+| `python manage.py send_ops_alert` | Email that a scheduled job failed; `scripts/run-cron.sh` calls it with the job's output on stdin. `--job`, `--status` | — (on failure) |
+| `python manage.py privatise_media` | One-off after migration 0115: remove the public copies of gallery and incident files once the private ones are confirmed identical. Lists by default; `--apply` | — |
 | `python manage.py prune_device_tokens` | Delete stale push-notification device tokens not refreshed in N days (default 90); live devices re-register on launch. `--days`, `--dry-run` | Weekly, Sun 3:20am |
 | `python manage.py prune_auth_tokens` | Delete DRF auth tokens older than N days so an abandoned device's token can't be reused indefinitely (tokens never expire on their own). `--days`, `--dry-run` | — (not scheduled: a login token is never refreshed, so a weekly run would sign every customer out once theirs turned 180 days old) |
 | `python manage.py generate_monthly_invoices` | Generate draft invoices for the current month in advance (its booked days plus last month's unbilled extras); notifies staff with `can_manage_payments` to review/send. Idempotent; `--year`, `--month` | Monthly, 1st 6:00am |
@@ -665,7 +678,7 @@ so a `Photo` row is a record, not a snapshot: it goes only when a staff member
 deletes that photo (owners get 403 — see `PhotoViewSet.perform_destroy`) or
 when the dog itself is deleted (`DogViewSet.destroy` clears the files with it).
 Do not add `Photo` to the retention pass. `--include-orphans` does sweep
-`dog_photos/`, but only as a backstop for files whose row is already gone — and
+`dog_photos/` (private and, for leftovers, public), but only as a backstop for files whose row is already gone — and
 before it removes anything, a file must be absent from the reference snapshot,
 be older than `--orphan-grace-hours` (default 24, since Django writes an upload
 to disk before committing its row), *and* still be unreferenced on a second
@@ -678,8 +691,12 @@ database check taken after the directory walk.
 - **`/media/` is public.** Anything under `MEDIA_ROOT` is served to anyone with the
   link, with no authentication. Paperwork that identifies a person (vaccination
   certificates today) goes under `PRIVATE_MEDIA_ROOT` behind a gated download view
-  instead — copy the `VaccinationCertificate` pattern in `api/certificates.py` rather
-  than adding another `FileField(upload_to=...)`.
+  instead — copy the `VaccinationCertificate` pattern in `api/certificates.py`, or
+  `storage=signed_media_storage` (`api/private_media.py`) for something the app shows in
+  an image or video widget — rather than adding another plain `FileField(upload_to=...)`.
+- **`.env` is parsed by the scripts, never sourced** (`scripts/load-env.sh`): sourcing it
+  ran an unquoted value with a space as a command and stopped every nightly backup for
+  six weeks.
 - Line endings: LF enforced for `.sh` files via `.gitattributes`
 - CI: `backend-ci.yml` (Django checks + full suite against PostgreSQL 15, plus a dependency
   audit and a Docker build), `flutter-ci.yml` (analyze + test + pubspec version-bump check

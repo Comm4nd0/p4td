@@ -7813,7 +7813,18 @@ class IncidentViewSet(ActivityLogMixin, viewsets.ModelViewSet):
             from rest_framework.exceptions import PermissionDenied
             raise PermissionDenied('Only an administrator can delete an incident record.')
         self.log_deleted(instance)
+        media = list(instance.media.all())
         instance.delete()
+        self._delete_media_files(media)
+
+    @staticmethod
+    def _delete_media_files(media):
+        """Remove the files behind rows that have gone: nothing sweeps
+        incidents/, so a deleted photo of an injury stayed on disk."""
+        for item in media:
+            for stored in (item.file, item.thumbnail):
+                if stored:
+                    stored.delete(save=False)
 
     def _notify_new_incident(self, incident):
         """Tell the rest of the team. Staff-wide on purpose: whoever has the
@@ -7847,9 +7858,11 @@ class IncidentViewSet(ActivityLogMixin, viewsets.ModelViewSet):
     @action(detail=True, methods=['delete'], url_path='media/(?P<media_id>[0-9]+)')
     def delete_media(self, request, pk=None, media_id=None):
         incident = self.get_object()
-        deleted, _ = incident.media.filter(id=media_id).delete()
-        if not deleted:
+        item = incident.media.filter(id=media_id).first()
+        if item is None:
             return Response({'detail': 'Not found'}, status=404)
+        item.delete()
+        self._delete_media_files([item])
         self.log(incident, 'PHOTO', f"Removed a file from incident '{incident.title}'")
         incident = self.get_queryset().get(pk=incident.pk)
         return Response(self.get_serializer(incident).data)

@@ -1,6 +1,7 @@
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 from .calendar_feed import calendar_feed_ics, calendar_feed_link
+from .private_media import private_media
 from .views import (
     DogViewSet, PhotoViewSet, UserProfileViewSet, DateChangeRequestViewSet,
     GroupMediaViewSet, CommentViewSet, BoardingRequestViewSet, DeviceTokenViewSet,
@@ -67,6 +68,9 @@ urlpatterns = [
     # Public by necessity: calendar apps can't log in. The token is the
     # credential — see api/calendar_feed.py.
     path('calendar-feed/<str:token>.ics', calendar_feed_ics, name='calendar-feed-ics'),
+    # No login by necessity: image and video widgets send none. The signed,
+    # expiring token is the credential — see api/private_media.py.
+    path('private-media/<str:token>/<str:filename>', private_media, name='private-media'),
     path('daycare-settings/', daycare_settings, name='daycare-settings'),
     path('billing-settings/', billing_settings, name='billing-settings'),
     path('customer-rates/', customer_rates, name='customer-rates'),
