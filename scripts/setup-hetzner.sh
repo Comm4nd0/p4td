@@ -89,8 +89,10 @@ else
     echo "   .env already exists, skipping."
 fi
 
-# Source .env for DB password
-source "$APP_DIR/.env"
+# Read .env for DB password (parsed, not sourced — see load-env.sh)
+# shellcheck source=scripts/load-env.sh
+. "$APP_DIR/scripts/load-env.sh"
+load_env "$APP_DIR/.env"
 
 # ============================================================================
 # 4. Start database first

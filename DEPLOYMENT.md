@@ -40,9 +40,10 @@ port** (`172.17.0.1:8000`, the docker0 bridge gateway).
   Caddy serves `/media/*` from `/srv/p4td-media`, which is that **same host
   directory** (`/root/p4td/media`) mounted into the Caddy container.
 - **Private media:** bind-mounted `./private-media` (= `/root/p4td/private-media`)
-  → `/app/private-media`. Vaccination certificates. **Not** mounted into Caddy
-  and must never be: nothing serves this directory, the API's gated download
-  view is the only way to a file (`api/certificates.py`). The container runs
+  → `/app/private-media`. Vaccination certificates, dog gallery photos and
+  incident media. **Not** mounted into Caddy and must never be: the only ways
+  to a file are the API's gated certificate download (`api/certificates.py`)
+  and, for photos and incidents, its signed links (`api/private_media.py`). The container runs
   as uid 1000 and cannot create this directory itself: if it is missing when
   the container starts, the Docker daemon creates it as root:root 755 and
   every upload then 500s with "Permission denied". `deploy.sh` therefore
@@ -248,6 +249,10 @@ added in a commit stayed unscheduled until someone deployed by hand.)
   out once their token turned 180 days old. Run it by hand, or schedule it,
   only once that is a decision.
 - Logs: `/var/log/p4td-<name>.log`, as before. Nothing rotates them.
+- **A job that fails is emailed** (`send_ops_alert`) to `OPS_ALERT_EMAIL`, or the
+  active superusers when that is blank, at most once a day per job until it
+  works. This needs the web container and the mail server, so it cannot report
+  that the whole server is down: `P4TD_CRON_HEARTBEAT_URL` is still worth setting.
 - Preview without installing: `crontab -l | bash scripts/install-cron.sh --print`.
 
 **The reminder commands refuse to run without Firebase.** If the service
@@ -260,7 +265,8 @@ box that genuinely has no Firebase.
 ## Backups
 
 `scripts/backup-db.sh`, nightly at 02:30 UK time, into `/root/p4td/backups/`
-(root-only): a `pg_dump`, a tarball of `private-media/`, and a hard-link
+(root-only): a `pg_dump`, a tarball of `private-media/` (certificates, gallery
+photos, incident media), and a hard-link
 snapshot of `media/` (`backups/media-snapshots/<stamp>/` — no extra space for
 unchanged files; keeps a deleted or wrongly-swept photo for a week). Seven of
 each are kept. Everything is written under a `.partial` name and renamed when
@@ -274,8 +280,14 @@ run.
 
 Restore: `docker compose -f docker-compose.prod.yml exec -T db pg_restore -U
 "$RDS_USERNAME" -d "$RDS_DB_NAME" --clean --if-exists < backups/p4td-<stamp>.dump`.
-**No restore has been rehearsed** — do one onto a scratch database before
-relying on these.
+A restore was rehearsed on 2026-12-23: the dump into a scratch database
+(`createdb p4td_restore_test`, `pg_restore -d` that, compare counts, `dropdb`),
+which matched the live one. Media has not been rehearsed.
+
+From the day it was scheduled (2026-11-11) until 2026-12-23 this job failed every
+night and made nothing: `.env` was sourced as a shell script, and an unquoted value
+with a space in it (`ROUTING_BASE_POSTCODE`) ended the run. `scripts/load-env.sh`
+now parses the file instead.
 
 ## Firebase key
 
@@ -320,7 +332,7 @@ Things the repository cannot do for itself. None of these has been done.
    then update the `DEMO_PASSWORD` repository secret, and delete old **Store
    Screenshots** runs (their logs and `ios-drive-log` artifacts).
 2. **Send backups off the server.** Configure a remote (e.g. `rclone config`)
-   and set `BACKUP_OFFBOX_CMD` in `/root/p4td/.env`. Then rehearse a restore.
+   and set `BACKUP_OFFBOX_CMD` in `/root/p4td/.env`.
 3. **Point the heartbeat somewhere.** Set `P4TD_CRON_HEARTBEAT_URL` to a
    healthchecks.io-style base URL, with a check per suffix the commands ping
    (`vaccination-reminders`, `fleet-reminders`, `send_compliance_reminders`,

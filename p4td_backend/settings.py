@@ -255,8 +255,9 @@ MEDIA_ROOT = BASE_DIR / 'media'
 # static serve. Vaccination certificates are vet paperwork that names the
 # owner as well as the dog, so they live here instead — a *sibling* of media/,
 # never a child, so no future edit to Caddy's handle_path can expose them by
-# accident. Nothing serves this directory; the only way to a file is the
-# owner/staff-gated download view (api/certificates.py has the whole story).
+# accident. The only way to one is the owner/staff-gated download view
+# (api/certificates.py has the whole story). Dog gallery photos and incident
+# media live here too, behind signed links that expire (api/private_media.py).
 PRIVATE_MEDIA_ROOT = Path(os.environ.get('PRIVATE_MEDIA_ROOT', BASE_DIR / 'private-media'))
 
 # Certificates are a page or two of a vet's paperwork. 10 MB covers a full-
@@ -281,6 +282,10 @@ EMAIL_BACKEND = os.environ.get('DJANGO_EMAIL_BACKEND', 'django.core.mail.backend
 EMAIL_HOST = os.environ.get('EMAIL_HOST', 'smtp.gmail.com')
 EMAIL_PORT = int(os.environ.get('EMAIL_PORT', '587'))
 EMAIL_USE_TLS = os.environ.get('EMAIL_USE_TLS', 'True').lower() in ('true', '1', 'yes')
+# Seconds before giving up on the mail server. Django's default is to wait for
+# ever, and email is sent inside the request: a mail server that accepts the
+# connection and then says nothing held one of the four request threads.
+EMAIL_TIMEOUT = int(os.environ.get('EMAIL_TIMEOUT', '10'))
 EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', '')
 EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', '')
 DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'noreply@paws4thoughtdogs.co.uk')

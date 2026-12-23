@@ -7,6 +7,7 @@ import 'screens/login_screen.dart';
 import 'services/auth_service.dart';
 import 'services/biometric_service.dart';
 import 'services/connectivity_status.dart';
+import 'services/crash_reporting.dart';
 import 'services/http_client.dart' as http;
 import 'services/theme_service.dart';
 import 'services/cache_service.dart';
@@ -106,6 +107,11 @@ void main() async {
   // Try initializing Firebase, but catch errors if config files are missing
   try {
     await Firebase.initializeApp();
+    try {
+      await CrashReporting.start();
+    } catch (e) {
+      debugPrint('Crash reporting failed to start: $e.');
+    }
     FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
     await getIt<NotificationService>().initialize();
   } catch (e) {

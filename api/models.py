@@ -7,6 +7,7 @@ from django.utils import timezone
 
 from django.db.models.signals import post_save, pre_delete, pre_save
 from .certificates import certificate_upload_path, intake_certificate_upload_path, private_storage
+from .private_media import signed_media_storage
 from django.dispatch import receiver
 
 class UserProfile(models.Model):
@@ -383,8 +384,10 @@ class Photo(models.Model):
     
     dog = models.ForeignKey(Dog, on_delete=models.CASCADE, related_name='photos')
     media_type = models.CharField(max_length=10, choices=MEDIA_TYPE_CHOICES, default='PHOTO')
-    file = models.FileField(upload_to='dog_photos/', max_length=150)
-    thumbnail = models.ImageField(upload_to='dog_photos/thumbnails/', max_length=150, null=True, blank=True)
+    # Private: staff photograph medical paperwork into the gallery. `.url` is a
+    # signed link that expires — see api/private_media.py.
+    file = models.FileField(upload_to='dog_photos/', storage=signed_media_storage, max_length=150)
+    thumbnail = models.ImageField(upload_to='dog_photos/thumbnails/', storage=signed_media_storage, max_length=150, null=True, blank=True)
     taken_at = models.DateTimeField()
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -2499,8 +2502,9 @@ class IncidentMedia(models.Model):
 
     incident = models.ForeignKey(Incident, on_delete=models.CASCADE, related_name='media')
     media_type = models.CharField(max_length=10, choices=MEDIA_TYPE_CHOICES, default='PHOTO')
-    file = models.FileField(upload_to='incidents/', max_length=150)
-    thumbnail = models.ImageField(upload_to='incidents/thumbnails/', max_length=150, null=True, blank=True)
+    # Private, with signed links that expire — see api/private_media.py.
+    file = models.FileField(upload_to='incidents/', storage=signed_media_storage, max_length=150)
+    thumbnail = models.ImageField(upload_to='incidents/thumbnails/', storage=signed_media_storage, max_length=150, null=True, blank=True)
     caption = models.CharField(max_length=200, blank=True, default='')
     uploaded_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='incident_media')
     created_at = models.DateTimeField(auto_now_add=True)

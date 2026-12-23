@@ -83,7 +83,7 @@ class MediaFilenameTests(TestCase):
     def setUp(self):
         self.media = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.media, ignore_errors=True)
-        override = override_settings(MEDIA_ROOT=self.media)
+        override = override_settings(MEDIA_ROOT=self.media, PRIVATE_MEDIA_ROOT=self.media)
         override.enable()
         self.addCleanup(override.disable)
         self.owner = User.objects.create_user('o@x.test', email='o@x.test', password=PASSWORD)

@@ -4875,15 +4875,17 @@ class DogPhotoRetentionTests(TestCase):
     Nothing removes them on a schedule — only deleting the photo or the dog."""
 
     def setUp(self):
-        import os
-        from django.conf import settings
+        import shutil
+        import tempfile
         from django.core.files.base import ContentFile
 
         self.staff = User.objects.create_user(username='photostaff', password='pw', is_staff=True)
         self.owner = User.objects.create_user(username='photoowner', password='pw')
-        self.media_root = str(settings.MEDIA_ROOT)
-        for d in ['dog_photos', os.path.join('dog_photos', 'thumbnails')]:
-            os.makedirs(os.path.join(self.media_root, d), exist_ok=True)
+        self.media_root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.media_root, True)
+        overridden = override_settings(PRIVATE_MEDIA_ROOT=self.media_root)
+        overridden.enable()
+        self.addCleanup(overridden.disable)
 
         self.dog = Dog.objects.create(owner=self.owner, name='Bramble')
         self.photo = Photo.objects.create(
@@ -4897,13 +4899,6 @@ class DogPhotoRetentionTests(TestCase):
         )
         self.photo.refresh_from_db()
         self.client = APIClient()
-
-    def tearDown(self):
-        import shutil, os
-        from django.conf import settings
-        path = os.path.join(str(settings.MEDIA_ROOT), 'dog_photos')
-        if os.path.isdir(path):
-            shutil.rmtree(path)
 
     def _photo_path(self):
         import os
@@ -7648,8 +7643,8 @@ class ContactInquiryEndpointTests(TestCase):
 
 
 class PhotoUploadValidationTests(TestCase):
-    """Photo.file is a FileField and /media/ is served unauthenticated straight
-    off disk, so an unvalidated upload is stored XSS on the main domain."""
+    """Photo.file is a FileField served from the main domain, so an unvalidated
+    upload would be stored XSS there."""
 
     def setUp(self):
         import shutil
@@ -7657,7 +7652,8 @@ class PhotoUploadValidationTests(TestCase):
         # Keep accepted uploads out of the real media/ directory.
         self._media_dir = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self._media_dir, True)
-        overridden = override_settings(MEDIA_ROOT=self._media_dir)
+        overridden = override_settings(
+            MEDIA_ROOT=self._media_dir, PRIVATE_MEDIA_ROOT=self._media_dir)
         overridden.enable()
         self.addCleanup(overridden.disable)
 
@@ -12393,6 +12389,13 @@ class IncidentApiTests(TestCase):
 
     def setUp(self):
         from .models import Incident  # noqa: F401 (model import sanity)
+        import shutil
+        import tempfile
+        private = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, private, True)
+        overridden = override_settings(PRIVATE_MEDIA_ROOT=private)
+        overridden.enable()
+        self.addCleanup(overridden.disable)
         self.owner = User.objects.create_user(username='incowner', password='pw')
         self.other_owner = User.objects.create_user(username='incowner2', password='pw')
         self.staff = User.objects.create_user(username='incstaff', password='pw', is_staff=True)

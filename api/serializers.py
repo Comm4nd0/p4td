@@ -1325,7 +1325,7 @@ class PublicContactInquirySerializer(serializers.ModelSerializer):
 
 # Current Privacy Policy version users must accept at sign-up. Bump this when
 # the policy materially changes (matches the "Last updated" date on the page).
-PRIVACY_POLICY_VERSION = '2026-02-02'
+PRIVACY_POLICY_VERSION = '2026-12-23'
 
 
 class UserCreateWithPrivacySerializer(DjoserUserCreateSerializer):

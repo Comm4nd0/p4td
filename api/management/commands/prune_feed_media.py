@@ -113,8 +113,6 @@ class Command(BaseCommand):
         directory listing, so it cannot be stale — still finds nothing
         pointing at it.
         """
-        media_root = str(settings.MEDIA_ROOT)
-
         # Collect all file paths referenced by GroupMedia and Photo records.
         # FileField names use forward slashes regardless of OS; normalize
         # both sides of the comparison so referenced files are recognised
@@ -123,20 +121,26 @@ class Command(BaseCommand):
         # dog_photos/ is scanned as well as group_media/: PhotoViewSet now
         # removes files on delete, but this is the backstop for rows deleted
         # before that (or via a cascade / the admin), which otherwise leave
-        # images on the CX22's disk forever.
+        # images on the CX22's disk forever. Gallery files live under
+        # PRIVATE_MEDIA_ROOT (api/private_media.py); the public folder is still
+        # swept for anything left from before they moved. Nothing else under
+        # PRIVATE_MEDIA_ROOT is ever walked: certificates are not this
+        # command's business.
         referenced = self._referenced_names()
 
         cutoff = time.time() - grace_hours * 3600
         candidates = []  # (abs_path, rel_path)
         too_new = 0
 
+        public, private = str(settings.MEDIA_ROOT), str(settings.PRIVATE_MEDIA_ROOT)
         dirs_to_scan = [
-            'group_media', 'group_media/thumbnails',
-            'dog_photos', 'dog_photos/thumbnails',
+            (public, 'group_media'), (public, 'group_media/thumbnails'),
+            (public, 'dog_photos'), (public, 'dog_photos/thumbnails'),
+            (private, 'dog_photos'), (private, 'dog_photos/thumbnails'),
         ]
 
-        for rel_dir in dirs_to_scan:
-            abs_dir = os.path.normpath(os.path.join(media_root, rel_dir))
+        for root, rel_dir in dirs_to_scan:
+            abs_dir = os.path.normpath(os.path.join(root, rel_dir))
             if not os.path.isdir(abs_dir):
                 continue
             for filename in os.listdir(abs_dir):

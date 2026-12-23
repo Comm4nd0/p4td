@@ -53,12 +53,10 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 # Load .env if present (does not override already-exported env vars).
-if [ -f "$REPO_ROOT/.env" ]; then
-    set -a
-    # shellcheck disable=SC1091
-    . "$REPO_ROOT/.env"
-    set +a
-fi
+# Parsed, not sourced: see load-env.sh for the six weeks of backups that cost.
+# shellcheck source=scripts/load-env.sh
+. "$SCRIPT_DIR/load-env.sh"
+load_env "$REPO_ROOT/.env"
 
 DB_NAME="${RDS_DB_NAME:-p4td}"
 DB_USER="${RDS_USERNAME:-postgres}"
@@ -116,10 +114,11 @@ fi
 mv "$BACKUP_DB_DUMP.partial" "$BACKUP_DB_DUMP"
 echo ">>> Database dump complete: $(du -h "$BACKUP_DB_DUMP" | cut -f1)"
 
-# --- 2. Vaccination certificates ----------------------------------------------
-# private-media/ is never in the database and never under media/ — see
-# api/certificates.py. It is the vet's paperwork and cannot be recreated, and it
-# is small, so a full archive travels with every dump.
+# --- 2. Private media ----------------------------------------------------------
+# Vaccination certificates, dog gallery photos and incident media. Never in the
+# database and never under media/ — see api/certificates.py and
+# api/private_media.py. None of it can be recreated, and it is small, so a full
+# archive travels with every dump.
 BACKUP_PRIVATE_MEDIA_ARCHIVE=""
 if [ -d "$PRIVATE_MEDIA_DIR" ]; then
     archive="$BACKUP_DIR/p4td-private-media-${TIMESTAMP}.tar.gz"

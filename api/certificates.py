@@ -10,8 +10,10 @@ difference between the two:
 
 * Files go under ``PRIVATE_MEDIA_ROOT`` — a *sibling* of ``media/``, never a
   child, so no future edit to Caddy's ``handle_path`` can expose them — under
-  a random filename inside a per-dog folder. Nothing serves that directory.
-  The only way to a file is ``VaccinationCertificateViewSet.download``, which
+  a random filename inside a per-dog folder. Nothing serves these files
+  directly (gallery and incident media share the root but have signed links of
+  their own, which can't reach a certificate — api/private_media.py).
+  The only way to one is ``VaccinationCertificateViewSet.download``, which
   goes through the same owner/staff-scoped queryset as every other read.
 
 * The bytes are checked against what the client *claims* they are. A

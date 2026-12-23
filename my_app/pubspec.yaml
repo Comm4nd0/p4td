@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.12.90+534
+version: 1.12.91+535
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -48,6 +48,9 @@ dependencies:
   table_calendar: ^3.1.3
   firebase_core: ^4.4.0
   firebase_messaging: ^16.1.1
+  # Pinned to the release built against firebase_core 4.4.0, so adding it moves
+  # no other Firebase package (or the iOS Firebase SDK in Podfile.lock).
+  firebase_crashlytics: 5.0.7
   flutter_local_notifications: ^20.0.0
   package_info_plus: ^8.0.0
   upgrader: ^11.0.0
