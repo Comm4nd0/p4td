@@ -6,7 +6,7 @@
 #   run-cron.sh [--london-hour HH] <log-name> manage <manage.py command> [args...]
 #   run-cron.sh [--london-hour HH] <log-name> host   <command> [args...]
 #
-# Three things a bare crontab line got wrong:
+# Four things a bare crontab line got wrong:
 #
 # * The clock. The business runs on UK time; the server's clock is UTC. A job
 #   written as "8am" ran at 9am all summer. With --london-hour the crontab line
@@ -22,6 +22,13 @@
 #
 # * Overlap. A job still running when its next slot comes round (the Xero sync
 #   is every 30 minutes) is skipped rather than run twice at once.
+#
+# * Silence. A job that failed said so in a log nobody reads: the backup failed
+#   every night for six weeks that way. A failure is now emailed
+#   (`manage.py send_ops_alert`, to OPS_ALERT_EMAIL or else the superusers), at
+#   most once a day per job until it works again. It needs the web container
+#   and the mail server, so it does not replace the outside dead-man's-switch
+#   (P4TD_CRON_HEARTBEAT_URL), which also notices a server that is down.
 #
 # Output is appended to /var/log/p4td-<log-name>.log ($P4TD_CRON_LOG_DIR to
 # move it). The exit status is the job's own.
@@ -80,6 +87,27 @@ if command -v flock >/dev/null 2>&1; then
     fi
 fi
 
+# Where this run's own output starts, so an alert can quote just that.
+log_start="$(wc -c < "$log_file" 2>/dev/null || echo 0)"
+alert_state="${P4TD_ALERT_STATE_DIR:-/var/tmp}/p4td-alerted-$job_key"
+
+# Report a failure by email and leave with its status. Best effort: whatever
+# happens to the email, the exit status is the job's own.
+fail() {
+    echo "[$(stamp)] $job_name: FAILED with exit status $1"
+    # 20 hours, not 24, so a daily job is reported on every day it fails.
+    if [ -z "$(find "$alert_state" -mmin -1200 2>/dev/null)" ]; then
+        if tail -c "+$((log_start + 1))" "$log_file" | tail -n 20 \
+                | docker compose -f "$COMPOSE_FILE" exec -T web \
+                    python manage.py send_ops_alert --job "$job_name" --status "$1"; then
+            touch "$alert_state"
+        else
+            echo "[$(stamp)] $job_name: the failure email could not be sent."
+        fi
+    fi
+    exit "$1"
+}
+
 case "$mode" in
     manage)
         wait_seconds="${P4TD_CRON_WAIT_SECONDS:-1200}"
@@ -87,7 +115,7 @@ case "$mode" in
         until docker compose -f "$COMPOSE_FILE" exec -T web true >/dev/null 2>&1; do
             if [ "$waited" -ge "$wait_seconds" ]; then
                 echo "[$(stamp)] $job_name: web container not available after ${waited}s; NOT run."
-                exit 1
+                fail 1
             fi
             if [ "$waited" -eq 0 ]; then
                 echo "[$(stamp)] $job_name: web container not available (deploy in progress?); waiting."
@@ -109,6 +137,7 @@ case "$mode" in
 esac
 
 if [ "$status" -ne 0 ]; then
-    echo "[$(stamp)] $job_name: FAILED with exit status $status"
+    fail "$status"
 fi
-exit "$status"
+rm -f "$alert_state"
+exit 0

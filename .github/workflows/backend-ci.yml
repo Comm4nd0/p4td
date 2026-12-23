@@ -21,6 +21,7 @@ on:
       - 'scripts/install-cron.sh'
       - 'scripts/run-cron.sh'
       - 'scripts/backup-db.sh'
+      - 'scripts/load-env.sh'
   pull_request:
     paths:
       - 'api/**'
@@ -39,6 +40,7 @@ on:
       - 'scripts/install-cron.sh'
       - 'scripts/run-cron.sh'
       - 'scripts/backup-db.sh'
+      - 'scripts/load-env.sh'
 
 # Least privilege: the GITHUB_TOKEN this workflow gets can only read the
 # repository. Nothing here pushes, comments or publishes with it.
