@@ -132,7 +132,12 @@ jobs:
       - name: Install pip-audit
         run: pip install pip-audit==2.10.1
       - name: Audit dependencies
-        run: pip-audit -r requirements-prod.txt --desc
+        # CVE-2026-137940 (Pillow 13.0.0, published December 2026): dividing a
+        # crafted 32-bit TIFF by -1 in PIL.ImageMath crashes the process. No
+        # fixed Pillow exists yet, and nothing here or in the packages we
+        # install uses ImageMath. Take this out, and bump Pillow, as soon as a
+        # release after 13.0.0 is on PyPI.
+        run: pip-audit -r requirements-prod.txt --desc --ignore-vuln CVE-2026-137940
 
   # The Dockerfile and compose files are not covered by any other job, so a
   # break in them currently surfaces for the first time as a failed production
