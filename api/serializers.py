@@ -497,8 +497,8 @@ class PhotoSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         # `file` is a FileField (it has to accept video), so nothing validates
-        # it by default — and /media/ is served unauthenticated straight off
-        # disk, which makes an uploaded .html stored XSS on the main domain.
+        # it by default — and its signed link is opened on the main domain with
+        # no login, so an uploaded .html must never get as far as being stored.
         from .validators import validate_media_upload
         uploaded = attrs.get('file')
         if uploaded is not None:

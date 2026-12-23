@@ -1590,11 +1590,10 @@ class VaccinationCertificate(models.Model):
     """The vet's proof of a vaccination, filed against a dog.
 
     Sits alongside ``Dog.last_vaccination_date``: the date says *when*, this
-    says *show me*. Not a :class:`Photo` — the gallery is public-URL media
-    under ``MEDIA_ROOT``, which Caddy serves to anyone who has the link, and
-    a certificate carries the owner's name and address. The file lives under
-    ``PRIVATE_MEDIA_ROOT`` and is reachable only through the gated download
-    view. ``api/certificates.py`` explains every part of that.
+    says *show me*. Not a :class:`Photo` — a gallery photo opens for anyone
+    holding its signed link until that expires, and a certificate carries the
+    owner's name and address. The file lives under ``PRIVATE_MEDIA_ROOT``, has
+    no link at all, and is reachable only through the gated download view. ``api/certificates.py`` explains every part of that.
 
     Owners and staff both upload (an owner photographing the card the vet
     just handed them is the common case). Deleting is the uploader's or
