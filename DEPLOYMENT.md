@@ -280,8 +280,9 @@ run.
 
 Restore: `docker compose -f docker-compose.prod.yml exec -T db pg_restore -U
 "$RDS_USERNAME" -d "$RDS_DB_NAME" --clean --if-exists < backups/p4td-<stamp>.dump`.
-**No restore has been rehearsed** — do one onto a scratch database before
-relying on these.
+A restore was rehearsed on 2026-12-23: the dump into a scratch database
+(`createdb p4td_restore_test`, `pg_restore -d` that, compare counts, `dropdb`),
+which matched the live one. Media has not been rehearsed.
 
 From the day it was scheduled (2026-11-11) until 2026-12-23 this job failed every
 night and made nothing: `.env` was sourced as a shell script, and an unquoted value
@@ -331,7 +332,7 @@ Things the repository cannot do for itself. None of these has been done.
    then update the `DEMO_PASSWORD` repository secret, and delete old **Store
    Screenshots** runs (their logs and `ios-drive-log` artifacts).
 2. **Send backups off the server.** Configure a remote (e.g. `rclone config`)
-   and set `BACKUP_OFFBOX_CMD` in `/root/p4td/.env`. Then rehearse a restore.
+   and set `BACKUP_OFFBOX_CMD` in `/root/p4td/.env`.
 3. **Point the heartbeat somewhere.** Set `P4TD_CRON_HEARTBEAT_URL` to a
    healthchecks.io-style base URL, with a check per suffix the commands ping
    (`vaccination-reminders`, `fleet-reminders`, `send_compliance_reminders`,
