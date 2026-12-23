@@ -6,6 +6,8 @@
 # Xcode Cloud picks the notes up from TestFlight/WhatToTest.<locale>.txt next
 # to the workspace (my_app/ios/TestFlight), one file per locale.
 #
+# It also uploads the build's debug symbols to Crashlytics.
+#
 # Best-effort: nothing here may fail the build — a missing note is better
 # than a missing build.
 
@@ -17,6 +19,17 @@ NOTES_DIR="$SCRIPT_DIR/../TestFlight"
 if [ -z "${CI_APP_STORE_SIGNED_APP_PATH:-}" ]; then
   echo "Not a distributed build; skipping TestFlight notes."
   exit 0
+fi
+
+# Give Crashlytics this build's symbols, so a crash in native code reads as
+# function names instead of addresses. (Dart errors arrive readable without it.)
+UPLOAD_SYMBOLS="$SCRIPT_DIR/../Pods/FirebaseCrashlytics/upload-symbols"
+FIREBASE_PLIST="$SCRIPT_DIR/../Runner/GoogleService-Info.plist"
+if [ -x "$UPLOAD_SYMBOLS" ] && [ -f "$FIREBASE_PLIST" ] && [ -d "${CI_ARCHIVE_PATH:-}/dSYMs" ]; then
+  "$UPLOAD_SYMBOLS" -gsp "$FIREBASE_PLIST" -p ios "$CI_ARCHIVE_PATH/dSYMs" \
+    || echo "WARNING: could not upload symbols to Crashlytics."
+else
+  echo "WARNING: Crashlytics symbols not uploaded (tool, plist or dSYMs missing)."
 fi
 
 cd "${CI_PRIMARY_REPOSITORY_PATH:-$SCRIPT_DIR/../../..}" || exit 0
